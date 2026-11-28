@@ -35,3 +35,5 @@ use the editor.
 - Use a captured demo workspace asset for landing-page product imagery so visitors inspect the actual app rather than fictional results.
 - Type legacy payment-function database clients with the generated Database schema, including helper parameters, to avoid generic client inference resolving tables to never.
 - Keep Copiloto's practical marketing generators in a browser-safe pure module and editable drafts in the tool view; this reuses catalog data without requiring a paid AI service or storing customer messages.
+- Process short Reel edits locally with browser-lazy-loaded single-thread FFmpeg, CDN asset pointers, and a separate synchronous download action after rendering; this avoids server runtime incompatibility and preserves mobile download activation.
+- Keep music catalog source links and license attribution alongside each distributed track, appending required credits to copied or downloaded captions; this preserves reuse permission for commercial posts.

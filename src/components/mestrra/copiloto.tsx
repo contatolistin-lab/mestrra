@@ -10,6 +10,7 @@ import {
   Store,
   Sparkles,
   WandSparkles,
+  Film,
 } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
@@ -17,6 +18,7 @@ import type { BusinessData } from "@/lib/business.functions";
 import { generateCopy, money } from "@/lib/mestrra";
 import { toast } from "sonner";
 import { MarketingTools } from "@/components/mestrra/marketing-tools";
+import { ReelEditor } from "@/components/mestrra/reel-editor";
 
 const tones = [
   { value: "urgente", label: "Direto e Urgente", hint: "Oferta relâmpago" },
@@ -248,6 +250,10 @@ export function Copiloto({
             <Store size={15} />
             Perfil comercial
           </TabsTrigger>
+          <TabsTrigger className="min-h-10 gap-2 text-xs" value="video">
+            <Film size={15} />
+            Editor de Reels
+          </TabsTrigger>
         </TabsList>
         <TabsContent value="instagram" className="mt-4">
           {cards(instagram, "instagram")}
@@ -260,6 +266,9 @@ export function Copiloto({
             <MarketingTools tool={tool} content={content} onCopy={copy} />
           </TabsContent>
         ))}
+        <TabsContent value="video" className="mt-5 data-[state=inactive]:hidden" forceMount>
+          <ReelEditor content={content} onCopy={copy} />
+        </TabsContent>
       </Tabs>
 
       <div className="flex justify-end">

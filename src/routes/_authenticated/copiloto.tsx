@@ -14,7 +14,7 @@ export const Route = createFileRoute("/_authenticated/copiloto")({
   head: () =>
     routeMeta(
       "Copiloto de marketing",
-      "Organize campanhas, uma semana de conteúdo, respostas a clientes e seu perfil comercial com os dados do seu catálogo Mestrra.",
+      "Crie campanhas, edite Reels em 1080 × 1920 com corte, música e legenda, organize conteúdo e responda clientes com o catálogo Mestrra.",
     ),
   component: () => (
     <AuthenticatedShell>

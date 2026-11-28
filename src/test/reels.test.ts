@@ -1,0 +1,34 @@
+import { describe, expect, it } from "vitest";
+import { REEL_HEIGHT, REEL_WIDTH, reelCommand, validTrim, musicCredit, musicCatalog, type ReelSettings } from "@/lib/reels";
+
+const settings: ReelSettings = { start: 2, end: 7, framing: "cover", originalVolume: 0.7, musicVolume: 0.25, musicStart: 10 };
+describe("Editor rápido de Reels", () => {
+  it("exporta em 9:16 com 1080 × 1920 pixels", () => {
+    expect(REEL_WIDTH).toBe(1080);
+    expect(REEL_HEIGHT).toBe(1920);
+    expect(REEL_WIDTH / REEL_HEIGHT).toBe(9 / 16);
+    expect(reelCommand(settings, false, false)).toContain("scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1");
+  });
+  it("corta exatamente entre os segundos selecionados", () => {
+    const args = reelCommand(settings, false, false);
+    expect(args.slice(0, 4)).toEqual(["-ss", "2", "-i", "input"]);
+    expect(args[args.indexOf("-t") + 1]).toBe("5");
+    expect(validTrim(2, 7, 10)).toBe(true);
+    expect(validTrim(7, 2, 10)).toBe(false);
+    expect(validTrim(0, 11, 10)).toBe(false);
+    expect(validTrim(NaN, 7, 10)).toBe(false);
+  });
+  it("adiciona música também a vídeos sem áudio original", () => {
+    const args = reelCommand(settings, false, true);
+    expect(args).toContain("[1:a:0]volume=0.25[audio]");
+    expect(args).not.toContain("0:a:0");
+    expect(reelCommand(settings, true, true)).toContain("[0:a:0]volume=0.7[voice];[1:a:0]volume=0.25[bed];[voice][bed]amix=inputs=2:duration=longest:normalize=0[audio]");
+  });
+  it("inclui atribuição de todas as músicas públicas distribuídas", () => {
+    for (const track of musicCatalog) {
+      expect(musicCredit(track.id)).toContain("Kevin MacLeod");
+      expect(musicCredit(track.id)).toContain("https://creativecommons.org/licenses/by/4.0/");
+    }
+    expect(musicCredit("custom")).toBe("");
+  });
+});

@@ -369,7 +369,7 @@ export function Sales({
           )}
           <div className="space-y-3">
             <Button
-              className="w-full"
+              className="w-full h-auto min-h-11 whitespace-normal text-center"
               disabled={busy || !item || !mpReady}
               title={mpReady ? undefined : "Conecte o Mercado Pago em Configurações"}
               onClick={() => void checkoutSale()}

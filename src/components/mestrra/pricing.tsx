@@ -334,8 +334,8 @@ export function Pricing({ data }: { data: BusinessData }) {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap justify-between gap-4 items-start">
-        <div>
+      <div className="mobile-page-header flex flex-wrap justify-between gap-4 items-start">
+        <div className="min-w-0">
           <h1 className="text-2xl font-extrabold">
             Precificação inteligente<span className="text-primary">.</span>
           </h1>
@@ -343,7 +343,7 @@ export function Pricing({ data }: { data: BusinessData }) {
             Cada insumo, minuto e taxa transformados em um preço que faz sentido.
           </p>
         </div>
-        <div className="flex gap-1 rounded-xl border bg-card p-1">
+        <div className="grid grid-cols-2 gap-1 rounded-xl border bg-card p-1">
           <Button
             variant={mode === "produto" ? "default" : "ghost"}
             size="sm"

@@ -86,7 +86,7 @@ export function Copiloto({
     return (
       <div className="grid gap-4 lg:grid-cols-2">
         {list.map((card) => (
-          <article key={card.title} className="surface flex flex-col p-5">
+          <article key={card.title} className="surface min-w-0 flex flex-col p-5">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <span className={`status ${channel === "whatsapp" ? "" : "info"}`}>{card.tag}</span>
@@ -94,7 +94,7 @@ export function Copiloto({
               </div>
               <WandSparkles size={17} className="text-info" />
             </div>
-            <pre className="mt-4 flex-1 whitespace-pre-wrap font-sans text-[11px] leading-relaxed text-muted-foreground">
+            <pre className="mt-4 min-w-0 flex-1 whitespace-pre-wrap break-words font-sans text-[11px] leading-relaxed text-muted-foreground">
               {card.text}
             </pre>
             <div className="mt-5 flex flex-wrap gap-2 border-t pt-4">
@@ -159,7 +159,7 @@ export function Copiloto({
           </label>
           <div>
             <p className="text-xs font-medium mb-2">Tom de voz e objetivo</p>
-            <div className="flex flex-wrap gap-2">
+            <div className="marketing-tones grid grid-cols-2 gap-2">
               {tones.map((entry) => (
                 <Button
                   key={entry.value}
@@ -225,7 +225,7 @@ export function Copiloto({
       </section>
 
       <Tabs defaultValue="instagram">
-        <TabsList className="grid h-auto w-full grid-cols-2 gap-1 sm:grid-cols-3">
+        <TabsList className="marketing-tabs grid h-auto w-full grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-4">
           <TabsTrigger className="min-h-10 gap-2 text-xs" value="instagram">
             <WandSparkles size={15} />
             Instagram

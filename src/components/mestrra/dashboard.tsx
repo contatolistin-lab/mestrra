@@ -76,8 +76,8 @@ export function Dashboard({
     .sort((a, b) => b.revenue - a.revenue);
   return (
     <>
-      <div className="flex flex-wrap justify-between gap-4 items-start mb-6">
-        <div>
+      <div className="mobile-page-header flex flex-wrap justify-between gap-4 items-start mb-6">
+        <div className="min-w-0">
           <div className="flex gap-2 items-center mb-2 text-xs text-muted-foreground">
             <span className="text-primary">✦</span> Um novo dia para fazer acontecer
           </div>
@@ -88,7 +88,7 @@ export function Dashboard({
             Veja seus resultados e encontre o próximo passo para crescer.
           </p>
         </div>
-        <div className="flex gap-2 items-center">
+        <div className="dashboard-actions grid grid-cols-[minmax(0,1fr)_auto] sm:flex gap-2 items-center">
           <label className="flex gap-2 items-center bg-card border rounded-md px-3 py-2 text-xs">
             <CalendarDays size={14} />
             <select
@@ -105,7 +105,7 @@ export function Dashboard({
             <LogOut size={14} />
             Sair
           </Button>
-          <Button onClick={onExpense} variant="outline" size="sm">
+          <Button onClick={onExpense} variant="outline" size="sm" className="col-span-2">
             <Plus size={14} />
             Lançar despesa
           </Button>
@@ -150,7 +150,7 @@ export function Dashboard({
               >
                 {m.label}
               </p>
-              <m.icon size={17} className={m.highlight ? "text-primary" : "text-info"} />
+              <m.icon size={17} className={`shrink-0 ${m.highlight ? "text-primary" : "text-info"}`} />
             </div>
             <div className="metric-value">{money(m.value)}</div>
             <div
@@ -231,8 +231,8 @@ export function Dashboard({
                     formatter={(v: number) => money(v)}
                     contentStyle={{ borderRadius: 8, borderColor: "var(--border)", fontSize: 11 }}
                   />
-                  <Bar dataKey="entrada" name="Entradas" fill="#0EA5E9" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="saida" name="Saídas" fill="#F97316" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="entrada" name="Entradas" fill="var(--info)" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="saida" name="Saídas" fill="var(--primary)" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -431,7 +431,7 @@ export function Dashboard({
               <span className="icon-tile">
                 <a.icon size={18} />
               </span>
-              <div className="flex-1">
+              <div className="min-w-0 flex-1">
                 <p className="text-[11px] font-semibold">{a.title}</p>
                 <p className="text-[9px] text-muted-foreground mt-1">{a.text}</p>
               </div>

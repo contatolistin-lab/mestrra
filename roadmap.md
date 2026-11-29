@@ -1,5 +1,7 @@
 # mestrra
 
+- [ ] Ajustar toda a plataforma para celular: navegação, formulários, tabelas, ferramentas e editor; verificar páginas autenticadas e públicas em larguras pequenas.
+
 - [ ] Adicionar editor rápido de Reels com upload, corte, áudio próprio e catálogo público, copy editável e download MP4 1080 × 1920; validar exportação autenticada e layout celular.
 
 - [x] Ampliar Copiloto com campanha, calendário de conteúdo, respostas a clientes e perfil comercial; testar geração, edição, cópia e download no layout responsivo autenticado.

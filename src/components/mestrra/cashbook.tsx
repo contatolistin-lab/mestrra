@@ -43,8 +43,8 @@ export function CashBook({ data }: { data: BusinessData }) {
 
   return (
     <section className="surface mt-6 overflow-hidden">
-      <div className="p-5 flex flex-wrap gap-3 items-center justify-between">
-        <div>
+      <div className="mobile-page-header p-5 flex flex-wrap gap-3 items-center justify-between">
+        <div className="min-w-0">
           <div className="flex items-center gap-2">
             <Receipt size={17} className="text-info" />
             <h2 className="section-heading">Livro caixa 360º</h2>
@@ -57,7 +57,7 @@ export function CashBook({ data }: { data: BusinessData }) {
           <Plus size={14} /> Lançar despesa
         </Button>
       </div>
-      <div className="px-5 pb-4 flex flex-wrap gap-3">
+      <div className="mobile-filters px-5 pb-4 grid gap-3 sm:flex sm:flex-wrap">
         <select
           aria-label="Período do caixa"
           value={period}
@@ -88,10 +88,10 @@ export function CashBook({ data }: { data: BusinessData }) {
             placeholder="Buscar lançamento..."
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            className="outline-none bg-transparent py-2 text-xs w-48"
+            className="outline-none bg-transparent py-2 text-xs min-w-0 w-full sm:w-48"
           />
         </label>
-        <div className="ml-auto flex gap-4 text-xs">
+        <div className="sm:ml-auto grid grid-cols-2 sm:flex gap-4 text-xs">
           <span className="text-success">
             Entradas <strong>{money(entries)}</strong>
           </span>

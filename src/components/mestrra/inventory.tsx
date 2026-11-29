@@ -169,8 +169,8 @@ export function Inventory({ data }: { data: BusinessData }) {
 
   return (
     <>
-      <div className="flex justify-between flex-wrap gap-4 mb-6">
-        <div>
+      <div className="mobile-page-header flex justify-between flex-wrap gap-4 mb-6">
+        <div className="min-w-0">
           <h1 className="text-2xl font-extrabold">
             {retail ? "Estoque da loja" : "Insumos & recursos"}
             <span className="text-primary">.</span>
@@ -181,7 +181,7 @@ export function Inventory({ data }: { data: BusinessData }) {
               : "Materiais usados na produção e nos serviços."}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="grid gap-3 sm:flex sm:flex-wrap items-center">
           <div className="flex gap-1 rounded-xl border bg-card p-1">
             <Button
               variant={retail ? "default" : "ghost"}
@@ -209,14 +209,14 @@ export function Inventory({ data }: { data: BusinessData }) {
           <div key={k.label} className="surface metric-card">
             <div className="flex justify-between text-[11px] text-muted-foreground">
               {k.label}
-              <k.icon size={16} className="text-info" />
+              <k.icon size={16} className="shrink-0 text-info" />
             </div>
             <p className="metric-value">{k.value}</p>
           </div>
         ))}
       </div>
       <section className="surface overflow-hidden">
-        <div className="p-5 flex flex-wrap gap-3 justify-between">
+        <div className="mobile-filters p-5 grid gap-3 sm:flex sm:flex-wrap justify-between">
           <label className="flex gap-2 items-center text-muted-foreground border rounded-md px-3">
             <Search size={16} />
             <input
@@ -224,14 +224,14 @@ export function Inventory({ data }: { data: BusinessData }) {
               placeholder={retail ? "Buscar produto…" : "Buscar insumo…"}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="outline-none bg-transparent py-2 text-xs w-44"
+              className="outline-none bg-transparent py-2 text-xs min-w-0 w-full sm:w-44"
             />
           </label>
           <select
             aria-label={retail ? "Filtrar produtos" : "Filtrar insumos"}
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
-            className="native-select text-xs max-w-48"
+            className="native-select text-xs sm:max-w-48"
           >
             <option value="all">{retail ? "Todos os produtos" : "Todos os insumos"}</option>
             <option value="critical">Estoque crítico</option>

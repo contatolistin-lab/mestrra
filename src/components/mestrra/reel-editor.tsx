@@ -265,8 +265,8 @@ export function ReelEditor({
 
   return (
     <section className="space-y-5 min-w-0">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
-        <div>
+      <div className="mobile-page-header flex flex-wrap items-center justify-between gap-3 border-b pb-4">
+        <div className="min-w-0">
           <h2 className="section-heading flex items-center gap-2">
             <Film size={18} className="text-info" /> Editor de Reels
           </h2>
@@ -438,13 +438,16 @@ export function ReelEditor({
                 {clips.map((clip) => {
                   const isSel = !!selectedClip && selectedClip.start === clip.start;
                   return (
-                    <button
+                    <Button
                       key={clip.start}
                       type="button"
+                      variant="ghost"
+                      aria-label={`Trecho de ${clip.start.toFixed(1)} a ${clip.end.toFixed(1)} segundos`}
+                      aria-pressed={isSel}
                       disabled={busy}
                       title={`${clip.start.toFixed(1)}s – ${clip.end.toFixed(1)}s`}
                       style={{ width: `${((clip.end - clip.start) / (end - start || 1)) * 100}%` }}
-                      className={`h-full border-r-2 border-background text-[10px] font-semibold transition-colors ${
+                      className={`min-w-0 shrink-0 h-full rounded-none p-0 overflow-hidden border-r-2 border-background text-[10px] font-semibold transition-colors ${
                         clip.removed
                           ? "bg-destructive/15 text-destructive line-through"
                           : "bg-info/25 text-foreground"
@@ -456,7 +459,7 @@ export function ReelEditor({
                       }}
                     >
                       {(clip.end - clip.start).toFixed(1)}s
-                    </button>
+                    </Button>
                   );
                 })}
                 <span
@@ -466,7 +469,7 @@ export function ReelEditor({
                   }}
                 />
               </div>
-              <div className="flex flex-wrap gap-2">
+              <div className="reel-cut-actions grid grid-cols-2 gap-2">
                 <Button size="sm" variant="outline" disabled={busy} onClick={splitAtCursor}>
                   <Scissors />
                   Dividir no cursor
@@ -772,7 +775,7 @@ export function ReelEditor({
           {error}
         </p>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-t pt-5">
+      <div className="reel-export-actions flex flex-wrap items-center justify-between gap-4 border-t pt-5">
         <p className="text-xs text-muted-foreground">
           Edição no seu aparelho. Arquivos não são enviados à sua conta.
           <br />

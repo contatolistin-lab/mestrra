@@ -55,6 +55,11 @@ export function Shell({
   const mpStatusQuery = useMpStatus();
   const mpConnected = demo || isDemoMode || !!mpStatusQuery.data?.connected;
   const [notifications, setNotifications] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  useEffect(() => {
+    setMenuOpen(false);
+    setNotifications(false);
+  }, [location.pathname]);
   useEffect(() => {
     if (demo) return;
     const channel = supabase
@@ -189,16 +194,16 @@ export function Shell({
       <aside className="app-sidebar">{nav}</aside>
       <main className="app-main">
         <header className="app-topbar">
-          <div className="flex items-center gap-3">
-            <Sheet>
+          <div className="flex min-w-0 items-center gap-3">
+            <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
               <SheetTrigger asChild>
-                <Button variant="ghost" size="icon" className="md:hidden" aria-label="Abrir menu">
+                <Button variant="ghost" size="icon" className="lg:hidden shrink-0" aria-label="Abrir menu">
                   <Menu />
                 </Button>
               </SheetTrigger>
               <SheetContent
                 side="left"
-                className="bg-brand text-brand-foreground w-[280px] p-6 flex flex-col"
+                className="bg-brand text-brand-foreground w-[min(320px,90vw)] p-5 flex flex-col overflow-y-auto"
               >
                 <SheetTitle className="sr-only">Menu mestrra</SheetTitle>
                 {nav}
@@ -212,11 +217,11 @@ export function Shell({
                   : navigation.find((n) => n.to === location.pathname)?.label || "Configurações"}
               </span>
             </p>
-            <div className="md:hidden text-brand">
+            <div className="lg:hidden text-brand">
               <Brand />
             </div>
           </div>
-          <div className="flex gap-4 items-center">
+          <div className="flex shrink-0 gap-2 sm:gap-4 items-center">
             <span className="status info hidden sm:inline-flex">
               <span className="size-1.5 bg-info rounded-full" />
               {mpConnected ? "Cobrança conectada" : "Conecte o Mercado Pago"}
@@ -239,7 +244,7 @@ export function Shell({
                 <span className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-primary" />
               </Button>
               {notifications && (
-                <div className="surface absolute right-0 top-12 w-72 p-4 z-50">
+                <div className="surface absolute right-0 top-12 w-72 max-w-[calc(100vw-32px)] max-h-[60dvh] overflow-y-auto p-4 z-50">
                   <p className="font-semibold text-sm mb-3">Notificações</p>
                   {data.inventory
                     .filter((i) => i.current_stock <= i.min_stock_alert)
@@ -261,11 +266,11 @@ export function Shell({
         </header>
         <div className="page-content rise-in">
           <div className="surface mb-7">
-            <div className="px-5 pt-4 flex items-center justify-between">
-              <p className="text-[10px] uppercase tracking-[1px] text-muted-foreground font-bold">
+            <div className="pipeline-heading px-5 pt-4 grid grid-cols-[minmax(0,1fr)_auto] gap-3 items-center">
+              <p className="min-w-0 text-[10px] uppercase text-muted-foreground font-bold">
                 Sua esteira de crescimento
               </p>
-              <span className="text-[10px] text-info font-medium flex items-center gap-1">
+              <span className="shrink-0 text-[10px] text-info font-medium flex items-center gap-1">
                 <span className="size-1.5 rounded-full bg-info" />
                 {mpConnected ? "Cobrança conectada" : "Cobrança pendente"}
               </span>

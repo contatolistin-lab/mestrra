@@ -7,6 +7,8 @@ import {
   Pause,
   Play,
   Scissors,
+  Trash2,
+  Undo2,
   Upload,
   Volume2,
   VolumeX,
@@ -58,6 +60,9 @@ export function ReelEditor({
   const [audioDuration, setAudioDuration] = useState(0);
   const [start, setStart] = useState(0);
   const [end, setEnd] = useState(0);
+  const [splits, setSplits] = useState<number[]>([]);
+  const [deleted, setDeleted] = useState<number[]>([]);
+  const [selected, setSelected] = useState<number | null>(null);
   const [framing, setFraming] = useState<ReelSettings["framing"]>("cover");
   const [originalVolume, setOriginalVolume] = useState(1);
   const [muted, setMuted] = useState(false);
@@ -82,13 +87,47 @@ export function ReelEditor({
   const track = musicCatalog.find((entry) => entry.id === musicId);
   const audioURL = musicId === "custom" ? customAudioURL : track?.asset.url || "";
   const fullCaption = [caption.trim(), musicCredit(musicId)].filter(Boolean).join("\n\n");
-  const trimOK = validTrim(start, end, duration);
+  const bounds = [start, ...splits.filter((p) => p > start + 0.05 && p < end - 0.05), end];
+  const clips = bounds.slice(1).map((clipEnd, i) => {
+    const clipStart = bounds[i] ?? start;
+    return {
+      start: clipStart,
+      end: clipEnd,
+      removed: deleted.some((d) => d > clipStart && d < clipEnd),
+    };
+  });
+  const kept = clips.filter((c) => !c.removed);
+  const segments = kept.map(({ start: s, end: e }) => ({ start: s, end: e }));
+  const keptDuration = kept.reduce((sum, c) => sum + c.end - c.start, 0);
+  const trimOK = validTrim(start, end, duration) && keptDuration >= 0.1;
+  const selectedClip =
+    selected === null ? undefined : clips.find((c) => selected > c.start && selected < c.end);
+  const elapsedAt = (time: number) =>
+    kept.reduce((sum, c) => sum + Math.max(0, Math.min(time, c.end) - c.start), 0);
+
+  function splitAtCursor() {
+    const t = Number(position.toFixed(2));
+    if (t <= start + 0.1 || t >= end - 0.1 || splits.some((p) => Math.abs(p - t) < 0.1)) {
+      toast.error("Mova o cursor para dentro de um trecho para dividir.");
+      return;
+    }
+    setSplits([...splits, t].sort((a, b) => a - b));
+    setSelected(t + 0.01);
+  }
+  function toggleClip() {
+    if (!selectedClip) return;
+    const mid = (selectedClip.start + selectedClip.end) / 2;
+    if (selectedClip.removed)
+      setDeleted(deleted.filter((d) => !(d > selectedClip.start && d < selectedClip.end)));
+    else if (kept.length <= 1) toast.error("Mantenha pelo menos um trecho no vídeo.");
+    else setDeleted([...deleted, mid]);
+  }
   const musicOK = !audioURL || (audioDuration > 0 && musicStart >= 0 && musicStart < audioDuration);
 
   useEffect(() => () => controller.current?.abort(), []);
   useEffect(() => {
     setResult(null);
-  }, [file, audioURL, start, end, framing, originalVolume, muted, musicVolume, musicStart]);
+  }, [file, audioURL, start, end, splits, deleted, framing, originalVolume, muted, musicVolume, musicStart]);
   useEffect(() => {
     setAudioDuration(0);
     setMusicStart(0);
@@ -125,6 +164,9 @@ export function ReelEditor({
     setDuration(0);
     setStart(0);
     setEnd(0);
+    setSplits([]);
+    setDeleted([]);
+    setSelected(null);
     setResult(null);
     setError("");
     setPlaying(false);
@@ -149,7 +191,7 @@ export function ReelEditor({
   function alignAudio(time: number) {
     const audio = audioRef.current;
     if (!audio || audioDuration <= 0 || Number.isNaN(audioDuration)) return;
-    const offset = Math.max(0, time - start) + musicStart;
+    const offset = elapsedAt(time) + musicStart;
     const target = Number.isFinite(audioDuration) ? offset % audioDuration : offset;
     if (Math.abs(audio.currentTime - target) > 0.05) audio.currentTime = target;
   }
@@ -162,7 +204,9 @@ export function ReelEditor({
       audioRef.current?.pause();
       return;
     }
-    if (video.currentTime < start || video.currentTime >= end - 0.05) video.currentTime = start;
+    const lastEnd = kept[kept.length - 1]?.end ?? end;
+    if (video.currentTime < start || video.currentTime >= lastEnd - 0.05)
+      video.currentTime = kept[0]?.start ?? start;
     alignAudio(video.currentTime);
     try {
       await Promise.all([
@@ -192,7 +236,7 @@ export function ReelEditor({
       const output = await exportReel(
         file,
         musicId === "custom" ? audioFile : track?.asset.url || null,
-        { start, end, framing, originalVolume, muteOriginal: muted, musicVolume, musicStart },
+        { start, end, segments, framing, originalVolume, muteOriginal: muted, musicVolume, musicStart },
         abort.signal,
         (value, label) => {
           setProgress(value);
@@ -314,10 +358,24 @@ export function ReelEditor({
                   }}
                   onTimeUpdate={(e) => {
                     const video = e.currentTarget;
-                    if (end > 0 && video.currentTime >= end) {
+                    const t = video.currentTime;
+                    const lastEnd = kept[kept.length - 1]?.end ?? end;
+                    if (end > 0 && t >= lastEnd) {
                       video.pause();
                       audioRef.current?.pause();
-                      video.currentTime = start;
+                      video.currentTime = kept[0]?.start ?? start;
+                    } else {
+                      const gap = clips.find((c) => c.removed && t >= c.start && t < c.end);
+                      if (gap) {
+                        const next = kept.find((c) => c.start >= gap.end);
+                        if (next) {
+                          video.currentTime = next.start;
+                          alignAudio(next.start);
+                        } else {
+                          video.pause();
+                          audioRef.current?.pause();
+                        }
+                      }
                     }
                     setPosition(video.currentTime);
                   }}
@@ -369,6 +427,79 @@ export function ReelEditor({
                 }}
               />
               <span className="text-xs tabular-nums">{position.toFixed(1)}s</span>
+            </div>
+          )}
+          {file && !resultURL && duration > 0 && (
+            <div className="space-y-2">
+              <div
+                className="relative flex h-12 w-full overflow-hidden rounded-lg border bg-muted"
+                aria-label="Linha do tempo dos trechos"
+              >
+                {clips.map((clip) => {
+                  const isSel = !!selectedClip && selectedClip.start === clip.start;
+                  return (
+                    <button
+                      key={clip.start}
+                      type="button"
+                      disabled={busy}
+                      title={`${clip.start.toFixed(1)}s – ${clip.end.toFixed(1)}s`}
+                      style={{ width: `${((clip.end - clip.start) / (end - start || 1)) * 100}%` }}
+                      className={`h-full border-r-2 border-background text-[10px] font-semibold transition-colors ${
+                        clip.removed
+                          ? "bg-destructive/15 text-destructive line-through"
+                          : "bg-info/25 text-foreground"
+                      } ${isSel ? "ring-2 ring-inset ring-primary" : ""}`}
+                      onClick={() => {
+                        setSelected((clip.start + clip.end) / 2);
+                        if (videoRef.current) videoRef.current.currentTime = clip.start;
+                        setPosition(clip.start);
+                      }}
+                    >
+                      {(clip.end - clip.start).toFixed(1)}s
+                    </button>
+                  );
+                })}
+                <span
+                  className="pointer-events-none absolute inset-y-0 w-0.5 bg-primary"
+                  style={{
+                    left: `${(Math.min(end, Math.max(start, position)) - start) / (end - start || 1) * 100}%`,
+                  }}
+                />
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" variant="outline" disabled={busy} onClick={splitAtCursor}>
+                  <Scissors />
+                  Dividir no cursor
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={busy || !selectedClip}
+                  onClick={toggleClip}
+                >
+                  {selectedClip?.removed ? <Undo2 /> : <Trash2 />}
+                  {selectedClip?.removed ? "Restaurar trecho" : "Excluir trecho"}
+                </Button>
+                {splits.length > 0 && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={busy}
+                    onClick={() => {
+                      setSplits([]);
+                      setDeleted([]);
+                      setSelected(null);
+                    }}
+                  >
+                    <Undo2 />
+                    Desfazer cortes
+                  </Button>
+                )}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Posicione o cursor, toque em “Dividir”, selecione um trecho e exclua. Duração final:{" "}
+                {keptDuration.toFixed(1)}s
+              </p>
             </div>
           )}
           {audioURL && (

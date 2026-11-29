@@ -1,7 +1,7 @@
 import core from "@/assets/video/reels-core.js.asset.json";
 import wasm from "@/assets/video/reels-core.wasm.asset.json";
 import workerURL from "@ffmpeg/ffmpeg/worker?worker&url";
-import { reelCommand, type ReelSettings } from "@/lib/reels";
+import { reelCommand, reelDuration, type ReelSettings } from "@/lib/reels";
 
 // Imported only from the editor's export action; all processing stays on the device.
 export async function exportReel(
@@ -78,7 +78,7 @@ export async function exportReel(
       onProgress(
         Math.min(
           99,
-          Math.max(0, Math.round((time / 1_000_000 / (settings.end - settings.start)) * 100)),
+          Math.max(0, Math.round((time / 1_000_000 / reelDuration(settings)) * 100)),
         ),
         "Exportando MP4…",
       ),

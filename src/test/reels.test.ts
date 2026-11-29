@@ -82,3 +82,19 @@ describe("Editor rápido de Reels", () => {
     expect(musicCredit("custom")).toBe("");
   });
 });
+
+describe("Cortes no meio do vídeo", () => {
+  it("remove trechos internos e junta os clipes mantidos", () => {
+    const args = reelCommand(
+      { ...settings, segments: [{ start: 0, end: 3 }, { start: 5, end: 8 }] },
+      true,
+      false,
+    );
+    expect(args.slice(0, 2)).toEqual(["-i", "input"]);
+    const graph = args[args.indexOf("-filter_complex") + 1] ?? "";
+    expect(graph).toContain("trim=start=0:end=3");
+    expect(graph).toContain("trim=start=5:end=8");
+    expect(graph).toContain("concat=n=2:v=1:a=1");
+    expect(args[args.indexOf("-t") + 1]).toBe("6");
+  });
+});

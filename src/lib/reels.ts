@@ -202,7 +202,19 @@ export type ReelSettings = {
   muteOriginal: boolean;
   musicVolume: number;
   musicStart: number;
+  /** Kept clips in source time, in order. Omitted = single clip from start to end. */
+  segments?: { start: number; end: number }[];
 };
+
+export function reelSegments(settings: ReelSettings) {
+  return settings.segments?.length
+    ? settings.segments
+    : [{ start: settings.start, end: settings.end }];
+}
+
+export function reelDuration(settings: ReelSettings): number {
+  return reelSegments(settings).reduce((sum, seg) => sum + (seg.end - seg.start), 0);
+}
 
 export function validTrim(start: number, end: number, duration: number): boolean {
   return (
@@ -218,14 +230,42 @@ export function reelCommand(
   hasOriginalAudio: boolean,
   hasMusic: boolean,
 ): string[] {
-  const { start, end, framing, originalVolume, muteOriginal, musicVolume, musicStart } = settings;
+  const { framing, originalVolume, muteOriginal, musicVolume, musicStart } = settings;
+  const segs = reelSegments(settings);
+  const first = segs[0] ?? { start: settings.start, end: settings.end };
+  const multi = segs.length > 1;
+  const start = first.start;
+  const total = reelDuration(settings);
   const voiceVolume = muteOriginal ? 0 : originalVolume;
-  const args = ["-ss", String(start), "-i", "input"];
+  const args = multi ? ["-i", "input"] : ["-ss", String(start), "-i", "input"];
   if (hasMusic) args.push("-stream_loop", "-1", "-ss", String(musicStart), "-i", "music");
   const scale =
     framing === "cover"
       ? `scale=${REEL_WIDTH}:${REEL_HEIGHT}:force_original_aspect_ratio=increase,crop=${REEL_WIDTH}:${REEL_HEIGHT},setsar=1`
       : `scale=${REEL_WIDTH}:${REEL_HEIGHT}:force_original_aspect_ratio=decrease,pad=${REEL_WIDTH}:${REEL_HEIGHT}:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1`;
+  if (multi) {
+    const voice = hasOriginalAudio && voiceVolume > 0;
+    const parts: string[] = [];
+    segs.forEach((seg, i) => {
+      parts.push(`[0:v:0]trim=start=${seg.start}:end=${seg.end},setpts=PTS-STARTPTS[v${i}]`);
+      if (voice)
+        parts.push(`[0:a:0]atrim=start=${seg.start}:end=${seg.end},asetpts=PTS-STARTPTS[a${i}]`);
+    });
+    const inputs = segs.map((_, i) => `[v${i}]` + (voice ? `[a${i}]` : "")).join("");
+    parts.push(`${inputs}concat=n=${segs.length}:v=1:a=${voice ? 1 : 0}[cv]${voice ? "[ca]" : ""}`);
+    parts.push(`[cv]${scale}[vout]`);
+    let audio = "";
+    if (voice && hasMusic)
+      parts.push(
+        `[ca]volume=${voiceVolume}[voice];[1:a:0]volume=${musicVolume}[bed];[voice][bed]amix=inputs=2:duration=first:normalize=0[audio]`,
+      );
+    else if (voice) parts.push(`[ca]volume=${voiceVolume}[audio]`);
+    else if (hasMusic) parts.push(`[1:a:0]volume=${musicVolume}[audio]`);
+    if (voice || hasMusic) audio = "[audio]";
+    args.push("-filter_complex", parts.join(";"), "-map", "[vout]");
+    if (audio) args.push("-map", audio);
+    else args.push("-an");
+  } else {
   args.push("-map", "0:v:0", "-vf", scale);
   if (hasMusic) {
     const mix =
@@ -236,9 +276,10 @@ export function reelCommand(
   } else if (hasOriginalAudio && voiceVolume > 0) {
     args.push("-map", "0:a:0", "-af", `volume=${voiceVolume}`);
   } else args.push("-an");
+  }
   args.push(
     "-t",
-    String(end - start),
+    String(total),
     "-r",
     "30",
     "-c:v",

@@ -146,11 +146,12 @@ export function ReelEditor({
     setError("");
   }
 
-  function syncAudio(time: number) {
+  function alignAudio(time: number) {
     const audio = audioRef.current;
-    if (!audio || !audioDuration) return;
-    const target = (Math.max(0, time - start) + musicStart) % audioDuration;
-    if (Math.abs(audio.currentTime - target) > 0.3) audio.currentTime = target;
+    if (!audio || audioDuration <= 0 || Number.isNaN(audioDuration)) return;
+    const offset = Math.max(0, time - start) + musicStart;
+    const target = Number.isFinite(audioDuration) ? offset % audioDuration : offset;
+    if (Math.abs(audio.currentTime - target) > 0.05) audio.currentTime = target;
   }
 
   async function togglePlay() {
@@ -162,7 +163,7 @@ export function ReelEditor({
       return;
     }
     if (video.currentTime < start || video.currentTime >= end - 0.05) video.currentTime = start;
-    syncAudio(video.currentTime);
+    alignAudio(video.currentTime);
     try {
       await Promise.all([
         video.play(),
@@ -319,7 +320,6 @@ export function ReelEditor({
                       video.currentTime = start;
                     }
                     setPosition(video.currentTime);
-                    if (!video.paused) syncAudio(video.currentTime);
                   }}
                 />
               )
@@ -365,7 +365,7 @@ export function ReelEditor({
                   const time = Number(e.target.value);
                   if (videoRef.current) videoRef.current.currentTime = time;
                   setPosition(time);
-                  syncAudio(time);
+                  alignAudio(time);
                 }}
               />
               <span className="text-xs tabular-nums">{position.toFixed(1)}s</span>
@@ -377,15 +377,10 @@ export function ReelEditor({
               ref={audioRef}
               src={audioURL}
               preload="metadata"
+              loop
               onLoadedMetadata={(e) => {
                 setAudioDuration(e.currentTarget.duration);
                 e.currentTarget.volume = musicVolume;
-              }}
-              onEnded={() => {
-                if (playing) {
-                  syncAudio(videoRef.current?.currentTime || start);
-                  void audioRef.current?.play().catch(() => {});
-                }
               }}
               onError={() => {
                 setAudioDuration(0);

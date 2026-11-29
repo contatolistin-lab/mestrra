@@ -41,7 +41,23 @@ export async function exportReel(
               return r.arrayBuffer();
             })
           : await music.arrayBuffer();
-      await ffmpeg.writeFile("music", new Uint8Array(bytes));
+      await ffmpeg.writeFile("music-source", new Uint8Array(bytes));
+      const wavCode = await ffmpeg.exec([
+        "-v",
+        "error",
+        "-i",
+        "music-source",
+        "-ar",
+        "44100",
+        "-ac",
+        "2",
+        "-c:a",
+        "pcm_s16le",
+        "-f",
+        "wav",
+        "music",
+      ]);
+      if (wavCode !== 0) throw new Error("Não foi possível preparar a música para exportação.");
     }
     const probeCode = await ffmpeg.ffprobe([
       "-v",

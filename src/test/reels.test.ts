@@ -38,6 +38,13 @@ describe("Editor rápido de Reels", () => {
   });
   it("adiciona música também a vídeos sem áudio original", () => {
     const args = reelCommand(settings, false, true);
+    expect(args.slice(args.indexOf("-stream_loop"), args.indexOf("-stream_loop") + 5)).toEqual([
+      "-stream_loop",
+      "-1",
+      "-ss",
+      "10",
+      "-i",
+    ]);
     expect(args).toContain("[1:a:0]volume=0.25[audio]");
     expect(args).not.toContain("0:a:0");
     expect(reelCommand(settings, true, true)).toContain(

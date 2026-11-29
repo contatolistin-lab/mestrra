@@ -1,13 +1,31 @@
 import { describe, expect, it } from "vitest";
-import { REEL_HEIGHT, REEL_WIDTH, reelCommand, validTrim, musicCredit, musicCatalog, type ReelSettings } from "@/lib/reels";
+import {
+  REEL_HEIGHT,
+  REEL_WIDTH,
+  reelCommand,
+  validTrim,
+  musicCredit,
+  musicCatalog,
+  type ReelSettings,
+} from "@/lib/reels";
 
-const settings: ReelSettings = { start: 2, end: 7, framing: "cover", originalVolume: 0.7, musicVolume: 0.25, musicStart: 10 };
+const settings: ReelSettings = {
+  start: 2,
+  end: 7,
+  framing: "cover",
+  originalVolume: 0.7,
+  muteOriginal: false,
+  musicVolume: 0.25,
+  musicStart: 10,
+};
 describe("Editor rápido de Reels", () => {
   it("exporta em 9:16 com 1080 × 1920 pixels", () => {
     expect(REEL_WIDTH).toBe(1080);
     expect(REEL_HEIGHT).toBe(1920);
     expect(REEL_WIDTH / REEL_HEIGHT).toBe(9 / 16);
-    expect(reelCommand(settings, false, false)).toContain("scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1");
+    expect(reelCommand(settings, false, false)).toContain(
+      "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1",
+    );
   });
   it("corta exatamente entre os segundos selecionados", () => {
     const args = reelCommand(settings, false, false);
@@ -22,12 +40,27 @@ describe("Editor rápido de Reels", () => {
     const args = reelCommand(settings, false, true);
     expect(args).toContain("[1:a:0]volume=0.25[audio]");
     expect(args).not.toContain("0:a:0");
-    expect(reelCommand(settings, true, true)).toContain("[0:a:0]volume=0.7[voice];[1:a:0]volume=0.25[bed];[voice][bed]amix=inputs=2:duration=longest:normalize=0[audio]");
+    expect(reelCommand(settings, true, true)).toContain(
+      "[0:a:0]volume=0.7[voice];[1:a:0]volume=0.25[bed];[voice][bed]amix=inputs=2:duration=longest:normalize=0[audio]",
+    );
   });
-  it("inclui atribuição de todas as músicas públicas distribuídas", () => {
+  it("silencia o áudio original sem apagar a música ao mutar", () => {
+    const muted = { ...settings, muteOriginal: true };
+    expect(reelCommand(muted, true, false)).toContain("-an");
+    expect(reelCommand(muted, true, false)).not.toContain("0:a:0");
+    expect(reelCommand(muted, true, true)).toContain("[1:a:0]volume=0.25[audio]");
+    expect(reelCommand(muted, true, true)).not.toContain("0:a:0");
+  });
+  it("oferece músicas livres com fonte, autoria e licença identificadas", () => {
+    expect(musicCatalog.length).toBeGreaterThanOrEqual(10);
     for (const track of musicCatalog) {
-      expect(musicCredit(track.id)).toContain("Kevin MacLeod");
-      expect(musicCredit(track.id)).toContain("https://creativecommons.org/licenses/by/4.0/");
+      expect(track.asset.url).toBeTruthy();
+      expect(track.sourceURL).toMatch(/^https:\/\//);
+      expect(track.licenseURL).toMatch(/^https:\/\/creativecommons.org\/licenses\//);
+      const credit = musicCredit(track.id);
+      expect(credit).toContain(track.title);
+      expect(credit).toContain(track.composer);
+      expect(credit).toContain(track.licenseURL);
     }
     expect(musicCredit("custom")).toBe("");
   });

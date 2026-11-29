@@ -52,11 +52,21 @@ describe("Editor rápido de Reels", () => {
     expect(reelCommand(muted, true, true)).not.toContain("0:a:0");
   });
   it("oferece músicas livres com fonte, autoria e licença identificadas", () => {
-    expect(musicCatalog.length).toBeGreaterThanOrEqual(10);
+    expect(musicCatalog.length).toBeGreaterThanOrEqual(200);
+    const cc0Tracks = musicCatalog.filter((track) => track.license === "CC0 1.0");
+    expect(cc0Tracks).toHaveLength(200);
+    expect(
+      cc0Tracks.every((track) =>
+        track.asset.url.startsWith(
+          "https://raw.githubusercontent.com/SoundSafari/CC0-1.0-Music/main/",
+        ),
+      ),
+    ).toBe(true);
+    expect(new Set(musicCatalog.map((track) => track.id)).size).toBe(musicCatalog.length);
     for (const track of musicCatalog) {
       expect(track.asset.url).toBeTruthy();
       expect(track.sourceURL).toMatch(/^https:\/\//);
-      expect(track.licenseURL).toMatch(/^https:\/\/creativecommons.org\/licenses\//);
+      expect(track.licenseURL).toMatch(/^https:\/\/creativecommons.org\/(licenses|publicdomain)\//);
       const credit = musicCredit(track.id);
       expect(credit).toContain(track.title);
       expect(credit).toContain(track.composer);

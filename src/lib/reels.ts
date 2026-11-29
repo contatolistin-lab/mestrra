@@ -3,6 +3,8 @@ import riley from "@/assets/video/life-of-riley.mp3.asset.json";
 import monkeys from "@/assets/video/monkeys-spinning.mp3.asset.json";
 import wallpaper from "@/assets/video/wallpaper.mp3.asset.json";
 
+import { soundSafariCatalog } from "./reel-music-catalog";
+
 export const REEL_WIDTH = 1080;
 export const REEL_HEIGHT = 1920;
 
@@ -19,7 +21,7 @@ export type ReelMusicTrack = {
   licenseURL: string;
 };
 
-export const musicCatalog: ReelMusicTrack[] = [
+const featuredCatalog: ReelMusicTrack[] = [
   {
     id: "carefree",
     title: "Carefree",
@@ -182,6 +184,8 @@ export const musicCatalog: ReelMusicTrack[] = [
     licenseURL: "https://creativecommons.org/licenses/by/3.0/",
   },
 ];
+
+export const musicCatalog: ReelMusicTrack[] = [...featuredCatalog, ...soundSafariCatalog];
 
 export function musicCredit(id: string): string {
   const track = musicCatalog.find((entry) => entry.id === id);

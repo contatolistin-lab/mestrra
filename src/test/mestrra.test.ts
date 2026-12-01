@@ -66,7 +66,7 @@ describe("mestrra business rules", () => {
     expect(pricingError(base)).toBeNull();
     expect(pricingError({ ...base, promo: 90 })).toContain("abaixo do custo");
     expect(pricingError({ ...base, hourly: -1 })).toContain("negativos");
-    expect(pricingError({ ...base, totalMinutes: 0, recipes: [] })).toContain("tempo de execução");
+    expect(pricingError({ ...base, recipes: [] })).toContain("insumo do estoque");
   });
 
   it("multiplies recipe quantity by the sold quantity", () => {

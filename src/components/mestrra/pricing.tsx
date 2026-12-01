@@ -53,8 +53,8 @@ export function Pricing({ data }: { data: BusinessData }) {
   const [benefit, setBenefit] = useState("");
   const [pain, setPain] = useState("");
   const [hours, setHours] = useState(0);
-  const [minutes, setMinutes] = useState(30);
-  const [hourly, setHourly] = useState(data.profile?.hourly_rate || 31.25);
+  const [minutes, setMinutes] = useState(0);
+  const [hourly, setHourly] = useState(data.profile?.hourly_rate || 0);
   const [fixed, setFixed] = useState(management.fiscal.fixedCostPercent);
   const [tax, setTax] = useState(management.fiscal.defaultTaxPercent);
   const [margin, setMargin] = useState(50);
@@ -102,6 +102,21 @@ export function Pricing({ data }: { data: BusinessData }) {
     profit: advanced.profit,
     valid: base.valid && advanced.valid,
   };
+  const saveError = !recipes.length
+    ? "Adicione pelo menos 1 insumo do estoque com quantidade usada."
+    : pricingError({
+        name,
+        totalMinutes,
+        hourly,
+        fixedPercent: fixed,
+        taxPercent: tax,
+        margin: calculationMode === "markup" ? advanced.effectiveMargin : margin,
+        promo,
+        cost: calc.cost,
+        price: calc.price,
+        priceValid: calc.valid,
+        recipes,
+      });
   const promoRisks = recipes.filter((row) => {
     const item = data.inventory.find((entry) => entry.id === row.inventory_item_id);
     return !!item?.is_promo_active && (item.unit_cost_regular ?? 0) > (item.unit_cost_active ?? 0);
@@ -127,7 +142,8 @@ export function Pricing({ data }: { data: BusinessData }) {
     setBenefit("");
     setPain("");
     setHours(0);
-    setMinutes(30);
+    setMinutes(0);
+    setHourly(data.profile?.hourly_rate || 0);
     setFixed(management.fiscal.fixedCostPercent);
     setTax(
       nextMode === "servico"
@@ -200,7 +216,7 @@ export function Pricing({ data }: { data: BusinessData }) {
     setHourly(
       item.labor_cost && item.execution_minutes
         ? (item.labor_cost / item.execution_minutes) * 60
-        : data.profile?.hourly_rate || 31.25,
+        : data.profile?.hourly_rate || 0,
     );
     const savedCost = item.total_unit_cost || item.materials_cost + item.labor_cost;
     setFixed(
@@ -236,8 +252,8 @@ export function Pricing({ data }: { data: BusinessData }) {
   }
 
   async function save(goToCopiloto: boolean) {
-    if (mode === "produto" && !recipes.length) {
-      toast.error("Para vender um produto, vincule pelo menos 1 item do estoque na ficha técnica.");
+    if (!recipes.length) {
+      toast.error("Adicione pelo menos 1 insumo do estoque com quantidade usada.");
       return;
     }
     const error = pricingError({
@@ -422,36 +438,33 @@ export function Pricing({ data }: { data: BusinessData }) {
           <div className="rounded-xl border bg-background p-4">
             <div className="flex items-center justify-between gap-3 flex-wrap">
               <div>
-                <p className="text-sm font-semibold">
-                  {mode === "produto"
-                    ? "Ficha técnica · insumos por unidade"
-                    : "Materiais consumidos no atendimento"}
-                </p>
+                <p className="text-sm font-semibold">Ficha técnica · insumos por unidade</p>
                 <p className="text-[11px] text-muted-foreground mt-1">
-                  O custo usa o preço promocional ativo de cada insumo.
+                  Selecione insumos do estoque e informe a quantidade usada em cada item/receita. O
+                  custo usa o preço promocional ativo do insumo.
                 </p>
               </div>
               <span className="status info">{money(materials)} em materiais</span>
             </div>
             <div className="mt-4 grid sm:grid-cols-[minmax(0,1fr)_130px_auto] gap-3 items-end">
               <label className="field">
-                Insumo
+                Insumo do estoque
                 <select
                   value={picker.inventory_item_id}
                   onChange={(event) =>
                     setPicker({ ...picker, inventory_item_id: event.target.value })
                   }
                 >
-                  <option value="">Selecione um insumo</option>
+                  <option value="">Selecione um insumo do estoque</option>
                   {data.inventory.map((item) => (
                     <option key={item.id} value={item.id}>
-                      {item.name} · {item.unit_type}
+                      {item.name} · estoque {item.current_stock} {item.unit_type}
                     </option>
                   ))}
                 </select>
               </label>
               <label className="field">
-                Quantidade
+                Quantidade usada
                 <input
                   type="number"
                   min="0.01"
@@ -460,10 +473,11 @@ export function Pricing({ data }: { data: BusinessData }) {
                   onChange={(event) =>
                     setPicker({ ...picker, quantity_used: Number(event.target.value) })
                   }
+                  placeholder="Ex.: 150"
                 />
               </label>
               <Button variant="outline" onClick={addRecipe}>
-                <Plus size={15} /> Adicionar
+                <Plus size={15} /> Adicionar insumo
               </Button>
             </div>
             <div className="overflow-x-auto mt-4">
@@ -520,7 +534,7 @@ export function Pricing({ data }: { data: BusinessData }) {
                         colSpan={5}
                         className="text-center py-6 text-muted-foreground text-[11px]"
                       >
-                        Nenhum insumo na ficha técnica ainda.
+                        Adicione insumos do estoque para calcular o custo real.
                       </td>
                     </tr>
                   )}
@@ -694,21 +708,54 @@ export function Pricing({ data }: { data: BusinessData }) {
             <p className="text-[11px] text-brand-foreground/60">preço de venda sugerido</p>
             <div className="mt-6 space-y-3 text-[11px]">
               {[
-                ["Materiais", materials],
-                ["Mão de obra", calc.labor],
-                ["Custos fixos", calc.fixed],
-                ["Custo direto total", calc.cost],
-                ["Taxas e impostos", calc.tax],
-                ["Lucro líquido real", calc.profit],
-              ].map(([label, value]) => (
-                <div
-                  key={String(label)}
-                  className="flex justify-between gap-3 border-b border-brand-foreground/10 pb-2"
-                >
-                  <span className="text-brand-foreground/65">{label}</span>
-                  <strong className={label === "Lucro líquido real" ? "text-primary" : ""}>
-                    {money(Number(value))}
-                  </strong>
+                {
+                  label: "Materiais",
+                  value: materials,
+                  source:
+                    recipes.length > 0
+                      ? `${recipes.length} insumo(s) do estoque na ficha técnica`
+                      : "Adicione insumos do estoque na ficha técnica",
+                },
+                {
+                  label: "Mão de obra",
+                  value: calc.labor,
+                  source:
+                    totalMinutes > 0
+                      ? `${totalMinutes} min × ${money(hourly)}/hora em Tempo e hora técnica`
+                      : "Informe tempo e valor da hora em Tempo e hora técnica",
+                },
+                {
+                  label: "Custos fixos",
+                  value: calc.fixed,
+                  source: `${fixed.toFixed(2).replace(".", ",")}% sobre materiais + mão de obra no Simulador financeiro`,
+                },
+                {
+                  label: "Custo direto total",
+                  value: calc.cost,
+                  source: "Materiais + mão de obra + custos fixos",
+                },
+                {
+                  label: "Taxas e impostos",
+                  value: calc.tax,
+                  source: `${tax.toFixed(2).replace(".", ",")}% no Simulador financeiro`,
+                },
+                {
+                  label: "Lucro líquido real",
+                  value: calc.profit,
+                  source:
+                    calculationMode === "markup"
+                      ? `Markup ${markup.toFixed(2).replace(".", ",")}% no Simulador financeiro`
+                      : `Margem ${margin.toFixed(2).replace(".", ",")}% no Simulador financeiro`,
+                },
+              ].map((row) => (
+                <div key={row.label} className="border-b border-brand-foreground/10 pb-2">
+                  <div className="flex justify-between gap-3">
+                    <span className="text-brand-foreground/65">{row.label}</span>
+                    <strong className={row.label === "Lucro líquido real" ? "text-primary" : ""}>
+                      {money(row.value)}
+                    </strong>
+                  </div>
+                  <p className="mt-1 text-[10px] text-brand-foreground/45">{row.source}</p>
                 </div>
               ))}
               {calculationMode === "markup" && (
@@ -730,9 +777,14 @@ export function Pricing({ data }: { data: BusinessData }) {
               </p>
             )}
             <div className="mt-6 space-y-2">
+              {saveError && (editing || name.trim() || recipes.length > 0) && (
+                <p className="rounded-lg bg-primary/10 px-3 py-2 text-[11px] text-primary">
+                  {saveError}
+                </p>
+              )}
               <Button
                 className="w-full"
-                disabled={saving || !calc.valid}
+                disabled={saving || !!saveError}
                 onClick={() => void save(true)}
               >
                 {saving ? "Salvando..." : "Salvar e ir para o Copiloto"} <ArrowRight size={15} />
@@ -740,7 +792,7 @@ export function Pricing({ data }: { data: BusinessData }) {
               <Button
                 variant="ghost"
                 className="w-full text-brand-foreground"
-                disabled={saving || !calc.valid}
+                disabled={saving || !!saveError}
                 onClick={() => void save(false)}
               >
                 Salvar e continuar aqui

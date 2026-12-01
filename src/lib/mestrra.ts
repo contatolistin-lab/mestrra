@@ -53,6 +53,9 @@ export type PricingValidation = {
 
 export function pricingError(input: PricingValidation): string | null {
   if (!input.name.trim()) return "Informe o nome do item.";
+  if (!input.recipes.length) {
+    return "Adicione pelo menos 1 insumo do estoque com quantidade usada.";
+  }
   if (!input.priceValid || input.price <= 0) {
     return "Ajuste taxas e margem para obter um preço válido.";
   }
@@ -67,9 +70,6 @@ export function pricingError(input: PricingValidation): string | null {
   ];
   if (values.some((value) => !Number.isFinite(value) || value < 0)) {
     return "Valores negativos ou inválidos não são permitidos.";
-  }
-  if (input.totalMinutes === 0 && input.recipes.length === 0) {
-    return "Informe o tempo de execução ou pelo menos um insumo.";
   }
   if (
     input.recipes.some(

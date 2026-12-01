@@ -464,6 +464,9 @@ export function Pricing({ data }: { data: BusinessData }) {
                   {data.inventory.map((item) => (
                     <option key={item.id} value={item.id}>
                       {item.name} · estoque {item.current_stock} {item.unit_type}
+                      {item.package_quantity > 0 && item.unit_type !== "un"
+                        ? ` (${(item.current_stock / item.package_quantity).toFixed(2).replace(".", ",")} emb.)`
+                        : ""}
                     </option>
                   ))}
                 </select>

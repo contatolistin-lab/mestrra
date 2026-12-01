@@ -225,12 +225,14 @@ export function InventoryForm({
   const [regular, setRegular] = useState(item?.regular_price || 0);
   const [promo, setPromo] = useState(item?.promo_price || 0);
   const [quantity, setQuantity] = useState(item?.package_quantity || 1000);
+  const [unit, setUnit] = useState(item?.unit_type || "g");
+  const [stock, setStock] = useState(item?.current_stock || 0);
   const [active, setActive] = useState(item?.is_promo_active || false);
   async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setBusy(true);
     const f = new FormData(e.currentTarget);
-    const nextUnit = formText(f, "unit");
+    const nextUnit = unit;
     if (
       item &&
       nextUnit !== item.unit_type &&
@@ -251,7 +253,7 @@ export function InventoryForm({
       regular_price: regular,
       promo_price: promo || null,
       is_promo_active: active,
-      current_stock: formNumber(f, "stock"),
+      current_stock: stock,
       min_stock_alert: formNumber(f, "min"),
       supplier_name: formText(f, "supplier") || null,
     };
@@ -280,7 +282,7 @@ export function InventoryForm({
           </select>
         </Field>
         <Field label="Unidade base" name="unit">
-          <select name="unit" defaultValue={item?.unit_type || "g"}>
+          <select name="unit" value={unit} onChange={(e) => setUnit(e.target.value)}>
             <option value="g">Gramas (g)</option>
             <option value="ml">Mililitros (ml)</option>
             <option value="un">Unidades (un)</option>
@@ -288,7 +290,7 @@ export function InventoryForm({
           </select>
         </Field>
         <label className="field">
-          Quantidade da embalagem
+          Quantidade por embalagem ({unit})
           <input
             type="number"
             min="0.01"
@@ -330,26 +332,35 @@ export function InventoryForm({
           Ativar preço promocional na precificação
         </label>
         <p className="text-[11px] text-muted-foreground">
-          Normal: {unitCost(regular, null, quantity, false).toFixed(4)} / unidade · Promo:{" "}
-          {unitCost(regular, promo, quantity, true).toFixed(4)} / unidade
+          Custo: R$ {unitCost(regular, null, quantity, false).toFixed(4)} / {unit} · Promo: R${" "}
+          {unitCost(regular, promo, quantity, true).toFixed(4)} / {unit}
         </p>
       </div>
       <div className="grid grid-cols-2 gap-4">
+        <label className="field">
+          Estoque atual ({unit})
+          <input
+            type="number"
+            min="0"
+            step="0.01"
+            value={stock}
+            onChange={(e) => setStock(Number(e.target.value))}
+            required
+          />
+        </label>
         <Field
-          label="Estoque atual (unidade base)"
-          name="stock"
-          type="number"
-          value={item?.current_stock || 0}
-          required
-        />
-        <Field
-          label="Nível mínimo de alerta"
+          label={`Nível mínimo de alerta (${unit})`}
           name="min"
           type="number"
           min="0"
           value={item?.min_stock_alert || 0}
         />
       </div>
+      <p className="text-[11px] text-muted-foreground">
+        Estoque atual é a quantidade total disponível em <strong>{unit}</strong>. Se você usa
+        embalagem com {quantity} {unit}, o estoque deve refletir o total, ex.: 2 embalagens ={" "}
+        {quantity * 2} {unit}.
+      </p>
       <Button type="submit" disabled={busy} className="w-full">
         {busy ? "Salvando…" : "Salvar insumo"}
       </Button>

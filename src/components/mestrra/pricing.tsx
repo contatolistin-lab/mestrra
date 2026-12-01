@@ -557,17 +557,21 @@ export function Pricing({ data }: { data: BusinessData }) {
               </div>
             )}
             {insufficient.length > 0 && (
-              <div className="mt-3 flex gap-2 rounded-lg bg-destructive/10 p-3 text-[11px] text-destructive">
+              <div className="mt-3 flex gap-2 rounded-lg bg-warning-soft p-3 text-[11px] text-primary">
                 <TriangleAlert size={15} className="shrink-0" />
                 <span>
-                  Estoque insuficiente para{" "}
+                  Estoque baixo para{" "}
                   {insufficient
-                    .map(
-                      (row) =>
-                        data.inventory.find((item) => item.id === row.inventory_item_id)?.name,
-                    )
+                    .map((row) => {
+                      const item = data.inventory.find(
+                        (entry) => entry.id === row.inventory_item_id,
+                      );
+                      return item
+                        ? `${item.name} (usa ${row.quantity_used} ${item.unit_type}; tem ${item.current_stock} ${item.unit_type})`
+                        : "insumo";
+                    })
                     .join(", ")}
-                  . Reponha antes de vender.
+                  . Isso não impede a precificação, mas reponha antes de vender.
                 </span>
               </div>
             )}

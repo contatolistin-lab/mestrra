@@ -129,7 +129,12 @@ export function Pricing({ data }: { data: BusinessData }) {
   }, 0);
   const insufficient = recipes.filter((row) => {
     const item = data.inventory.find((entry) => entry.id === row.inventory_item_id);
-    return item && row.quantity_used > item.current_stock;
+    return (
+      !!item &&
+      Number.isFinite(row.quantity_used) &&
+      row.quantity_used > 0 &&
+      row.quantity_used > item.current_stock
+    );
   });
   const hasProduction = data.recipes.length > 0 || management.batches.length > 0;
 
@@ -560,7 +565,7 @@ export function Pricing({ data }: { data: BusinessData }) {
               <div className="mt-3 flex gap-2 rounded-lg bg-warning-soft p-3 text-[11px] text-primary">
                 <TriangleAlert size={15} className="shrink-0" />
                 <span>
-                  Estoque baixo para{" "}
+                  Estoque atual menor que o consumo desta ficha técnica:{" "}
                   {insufficient
                     .map((row) => {
                       const item = data.inventory.find(
@@ -571,7 +576,7 @@ export function Pricing({ data }: { data: BusinessData }) {
                         : "insumo";
                     })
                     .join(", ")}
-                  . Isso não impede a precificação, mas reponha antes de vender.
+                  . A precificação pode ser salva, mas verifique reposição antes de vender.
                 </span>
               </div>
             )}

@@ -227,6 +227,11 @@ export function InventoryForm({
   const [quantity, setQuantity] = useState(item?.package_quantity || 1000);
   const [unit, setUnit] = useState(item?.unit_type || "g");
   const [stock, setStock] = useState(item?.current_stock || 0);
+  const [packages, setPackages] = useState(
+    item && item.package_quantity > 0
+      ? Number((item.current_stock / item.package_quantity).toFixed(2))
+      : 0,
+  );
   const [active, setActive] = useState(item?.is_promo_active || false);
   async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -296,7 +301,11 @@ export function InventoryForm({
             min="0.01"
             step="0.01"
             value={quantity}
-            onChange={(e) => setQuantity(Number(e.target.value))}
+            onChange={(e) => {
+              const nextQuantity = Number(e.target.value);
+              setQuantity(nextQuantity);
+              setStock(Number(((packages || 0) * (nextQuantity || 0)).toFixed(4)));
+            }}
             required
           />
         </label>
@@ -338,13 +347,31 @@ export function InventoryForm({
       </div>
       <div className="grid grid-cols-2 gap-4">
         <label className="field">
-          Estoque atual ({unit})
+          Embalagens em estoque
+          <input
+            type="number"
+            min="0"
+            step="0.01"
+            value={packages}
+            onChange={(e) => {
+              const nextPackages = Number(e.target.value);
+              setPackages(nextPackages);
+              setStock(Number(((nextPackages || 0) * (quantity || 0)).toFixed(4)));
+            }}
+          />
+        </label>
+        <label className="field">
+          Estoque atual total ({unit})
           <input
             type="number"
             min="0"
             step="0.01"
             value={stock}
-            onChange={(e) => setStock(Number(e.target.value))}
+            onChange={(e) => {
+              const nextStock = Number(e.target.value);
+              setStock(nextStock);
+              setPackages(quantity > 0 ? Number((nextStock / quantity).toFixed(2)) : 0);
+            }}
             required
           />
         </label>
@@ -357,9 +384,11 @@ export function InventoryForm({
         />
       </div>
       <p className="text-[11px] text-muted-foreground">
-        Estoque atual é a quantidade total disponível em <strong>{unit}</strong>. Se você usa
-        embalagem com {quantity} {unit}, o estoque deve refletir o total, ex.: 2 embalagens ={" "}
-        {quantity * 2} {unit}.
+        {packages || 0} embalagem(ns) × {quantity || 0} {unit} ={" "}
+        <strong>
+          {stock || 0} {unit}
+        </strong>{" "}
+        no estoque. Você pode informar por embalagem ou ajustar o total em {unit}.
       </p>
       <Button type="submit" disabled={busy} className="w-full">
         {busy ? "Salvando…" : "Salvar insumo"}

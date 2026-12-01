@@ -278,8 +278,19 @@ export function Inventory({ data }: { data: BusinessData }) {
                           }
                         >
                           {i.current_stock} {i.unit_type}
+                          {i.package_quantity > 0 && i.unit_type !== "un" ? (
+                            <span className="text-muted-foreground">
+                              {" "}
+                              ({(i.current_stock / i.package_quantity)
+                                .toFixed(2)
+                                .replace(".", ",")}{" "}
+                              emb.)
+                            </span>
+                          ) : null}
                         </span>
-                        <span className="text-muted-foreground">mín. {i.min_stock_alert}</span>
+                        <span className="text-muted-foreground">
+                          mín. {i.min_stock_alert} {i.unit_type}
+                        </span>
                       </div>
                       <progress
                         className={`w-full h-1.5 mt-2 ${i.current_stock <= i.min_stock_alert ? "accent-primary" : "accent-info"}`}
@@ -292,7 +303,8 @@ export function Inventory({ data }: { data: BusinessData }) {
                         R$ {(i.unit_cost_active ?? 0).toFixed(4).replace(".", ",")} / {i.unit_type}
                       </p>
                       <p className="text-[10px] text-muted-foreground mt-1">
-                        Normal: R$ {(i.unit_cost_regular ?? 0).toFixed(4).replace(".", ",")}
+                        Normal: R$ {(i.unit_cost_regular ?? 0).toFixed(4).replace(".", ",")} /{" "}
+                        {i.unit_type}
                       </p>
                     </td>
                     <td>

@@ -347,7 +347,7 @@ export function InventoryForm({
       </div>
       <div className="grid grid-cols-2 gap-4">
         <label className="field">
-          Embalagens em estoque
+          Quantidade de embalagens em estoque
           <input
             type="number"
             min="0"
@@ -359,6 +359,10 @@ export function InventoryForm({
               setStock(Number(((nextPackages || 0) * (quantity || 0)).toFixed(4)));
             }}
           />
+          <span className="text-[10px] text-muted-foreground">
+            Ex.: 12 embalagens × {quantity || 0} {unit} ={" "}
+            {(12 * (quantity || 0)).toLocaleString("pt-BR")} {unit}
+          </span>
         </label>
         <label className="field">
           Estoque atual total ({unit})
@@ -374,6 +378,9 @@ export function InventoryForm({
             }}
             required
           />
+          <span className="text-[10px] text-muted-foreground">
+            Total calculado na unidade base usada na ficha técnica.
+          </span>
         </label>
         <Field
           label={`Nível mínimo de alerta (${unit})`}

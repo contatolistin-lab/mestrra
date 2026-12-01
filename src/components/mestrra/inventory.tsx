@@ -263,7 +263,7 @@ export function Inventory({ data }: { data: BusinessData }) {
                       <p className="text-[10px] text-muted-foreground mt-1">
                         {retail
                           ? retailLabel(meta) || "Sem variação cadastrada"
-                          : `${i.supplier_name || "Sem fornecedor"} · ${i.package_quantity} ${i.unit_type}`}
+                          : `${i.supplier_name || "Sem fornecedor"} · emb. ${i.package_quantity} ${i.unit_type}`}
                       </p>
                     </td>
                     <td className="min-w-36">

@@ -429,7 +429,7 @@ export function Inventory({ data }: { data: BusinessData }) {
         onClose={() => setRestocking(null)}
       >
         <form className="space-y-4" onSubmit={restock}>
-          {restocking && restocking.unit_type !== "un" && restocking.package_quantity > 0 ? (
+          {restocking && restocking.package_quantity > 1 ? (
             <>
               <label className="field">
                 Quantidade de embalagens compradas
@@ -491,7 +491,7 @@ export function Inventory({ data }: { data: BusinessData }) {
               />
             </label>
           )}
-          {restocking && restocking.unit_type !== "un" && restocking.package_quantity > 0 && (
+          {restocking && restocking.package_quantity > 1 && (
             <p className="text-[11px] text-muted-foreground">
               {restockPackages || 0} embalagem(ns) ={" "}
               <strong>

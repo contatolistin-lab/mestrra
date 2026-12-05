@@ -501,8 +501,8 @@ export function Pricing({ data }: { data: BusinessData }) {
                   <option value="">Selecione um insumo do estoque</option>
                   {data.inventory.map((item) => (
                     <option key={item.id} value={item.id}>
-                      {item.name} · estoque {item.current_stock} {item.unit_type}
-                      {item.package_quantity > 0 && item.unit_type !== "un"
+                      {item.name} — estoque {item.current_stock} {item.unit_type}
+                      {item.package_quantity > 1
                         ? ` (${(item.current_stock / item.package_quantity).toFixed(2).replace(".", ",")} emb.)`
                         : ""}
                     </option>
@@ -617,7 +617,7 @@ export function Pricing({ data }: { data: BusinessData }) {
                       );
                       if (!item) return "insumo";
                       const packs =
-                        item.package_quantity > 0 && item.unit_type !== "un"
+                        item.package_quantity > 1
                           ? ` ≈ ${(item.current_stock / item.package_quantity).toFixed(2).replace(".", ",")} emb.`
                           : "";
                       return `${item.name} (usa ${row.quantity_used} ${item.unit_type}; tem ${item.current_stock} ${item.unit_type}${packs})`;

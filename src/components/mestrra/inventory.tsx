@@ -291,7 +291,7 @@ export function Inventory({ data }: { data: BusinessData }) {
                           }
                         >
                           {i.current_stock} {i.unit_type}
-                          {i.package_quantity > 0 && i.unit_type !== "un" ? (
+                          {i.package_quantity > 1 ? (
                             <span className="text-muted-foreground">
                               {" "}
                               ({(i.current_stock / i.package_quantity)

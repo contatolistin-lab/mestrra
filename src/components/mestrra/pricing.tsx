@@ -630,10 +630,14 @@ export function Pricing({ data }: { data: BusinessData }) {
           </div>
 
           <div className="rounded-xl border bg-background p-4">
-            <p className="text-sm font-semibold">Tempo e hora técnica</p>
+            <p className="text-sm font-semibold">Tempo e valor da sua mão de obra</p>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              Informe quanto tempo você leva para fazer 1 unidade e quanto vale sua hora. O custo da
+              mão de obra entra no preço automaticamente.
+            </p>
             <div className="mt-4 grid sm:grid-cols-3 gap-4">
               <label className="field">
-                Horas
+                Horas por unidade
                 <input
                   type="number"
                   min="0"
@@ -648,17 +652,19 @@ export function Pricing({ data }: { data: BusinessData }) {
                         return next;
                       });
                   }}
+                  placeholder="Ex.: 0"
                 />
               </label>
               <label className="field">
-                Minutos
+                Minutos (além das horas)
                 <input
                   type="number"
                   min="0"
                   max="59"
                   value={entered.has("minutes") ? minutes : ""}
                   onChange={(event) => {
-                    setMinutes(Number(event.target.value));
+                    const raw = Number(event.target.value);
+                    setMinutes(Math.min(59, Math.max(0, raw)));
                     if (event.target.value !== "") confirm("minutes");
                     else
                       setEntered((current) => {
@@ -667,10 +673,14 @@ export function Pricing({ data }: { data: BusinessData }) {
                         return next;
                       });
                   }}
+                  placeholder="0 a 59"
                 />
+                <span className="text-[10px] text-muted-foreground">
+                  Use 0-59. Ex.: 1h 30min = 1 hora + 30 minutos.
+                </span>
               </label>
               <label className="field">
-                Valor da hora (R$)
+                Quanto vale sua hora (R$)
                 <input
                   type="number"
                   min="0"
@@ -686,7 +696,11 @@ export function Pricing({ data }: { data: BusinessData }) {
                         return next;
                       });
                   }}
+                  placeholder="Ex.: 25,00"
                 />
+                <span className="text-[10px] text-muted-foreground">
+                  Quanto você quer receber por hora de trabalho.
+                </span>
               </label>
             </div>
             {data.profile?.pricing_inputs_confirmed && (
@@ -703,31 +717,50 @@ export function Pricing({ data }: { data: BusinessData }) {
               </Button>
             )}
             <p className="mt-3 text-[11px] text-muted-foreground">
-              Mão de obra: {money(calc.labor)} · {totalMinutes} minutos por unidade
+              Mão de obra calculada: {money(calc.labor)} ({Math.floor(totalMinutes / 60)}h{" "}
+              {totalMinutes % 60}min por unidade × {money(hourly)}/hora)
             </p>
           </div>
 
           <div className="rounded-xl border bg-background p-4 space-y-5">
-            <p className="text-sm font-semibold">Simulador financeiro</p>
+            <div>
+              <p className="text-sm font-semibold">Simulador financeiro</p>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                Ajuste os percentuais para chegar no preço de venda. Se um custo não existe no seu
+                caso, deixe em 0.
+              </p>
+            </div>
+            <div className="rounded-lg bg-muted/40 p-3 text-[11px] text-muted-foreground space-y-1">
+              <p>
+                <strong className="text-foreground">Como ler:</strong> custo do produto + custos
+                fixos + taxas + sua margem = preço sugerido.
+              </p>
+              <p>
+                <strong className="text-foreground">Margem</strong> = % de lucro sobre o preço
+                final. <strong className="text-foreground">Markup</strong> = % aplicado sobre o
+                custo.
+              </p>
+            </div>
             <div className="flex flex-wrap items-center gap-2">
               <label className="field max-w-xs">
-                Regra de cálculo
+                Como calcular o preço
                 <select
                   value={calculationMode}
                   onChange={(event) =>
                     changeCalculationMode(event.target.value as PriceCalculationMode)
                   }
                 >
-                  <option value="margem">Margem sobre a venda</option>
-                  <option value="markup">Markup sobre o custo</option>
+                  <option value="margem">Margem sobre a venda (%)</option>
+                  <option value="markup">Markup sobre o custo (%)</option>
                 </select>
               </label>
               <Button variant="outline" onClick={applyKeystone}>
-                Aplicar regra 2x
+                Usar preço 2x (dobro do custo)
               </Button>
             </div>
             <p className="text-[10px] text-muted-foreground">
-              {keystoneRule(calc.cost).description}
+              {keystoneRule(calc.cost).description} (ex.: custo {money(calc.cost)} → venda{" "}
+              {money(calc.cost * 2)}).
             </p>
             {[
               {
@@ -735,14 +768,16 @@ export function Pricing({ data }: { data: BusinessData }) {
                 key: "fixed",
                 value: fixed,
                 set: setFixed,
-                hint: "Percentual sobre materiais + mão de obra. Informe 0 se não houver rateio.",
+                hint: "% aplicado sobre (materiais + mão de obra) para cobrir despesas fixas (luz, aluguel etc.). Se não quiser ratear, deixe 0.",
+                placeholder: "Ex.: 10",
               },
               {
                 label: "Taxas e impostos",
                 key: "tax",
                 value: tax,
                 set: setTax,
-                hint: "Percentual total que você paga sobre a venda; informe 0 se não houver.",
+                hint: "% que sai de cada venda (taxa de cartão, maquininha, imposto, plataforma). Se não houver, deixe 0.",
+                placeholder: "Ex.: 5",
               },
               ...(calculationMode === "margem"
                 ? [
@@ -751,7 +786,8 @@ export function Pricing({ data }: { data: BusinessData }) {
                       key: "margin",
                       value: margin,
                       set: setMargin,
-                      hint: "Lucro real que você quer por venda",
+                      hint: "% de lucro que você quer receber sobre o preço final (depois de custos e taxas). Ex.: 50% = metade do preço é lucro.",
+                      placeholder: "Ex.: 50",
                     },
                   ]
                 : [
@@ -760,7 +796,8 @@ export function Pricing({ data }: { data: BusinessData }) {
                       key: "markup",
                       value: markup,
                       set: setMarkup,
-                      hint: "Percentual aplicado sobre o custo total",
+                      hint: "% somado em cima do custo total. Ex.: 100% = preço 2x o custo (custo R$ 10 → venda R$ 20).",
+                      placeholder: "Ex.: 100",
                     },
                   ]),
             ].map((slider) => (
@@ -770,7 +807,7 @@ export function Pricing({ data }: { data: BusinessData }) {
                   <span className="text-info font-bold">
                     {entered.has(slider.key)
                       ? `${slider.value.toFixed(2).replace(".", ",")}%`
-                      : "Não informado"}
+                      : "Não informado (considere 0)"}
                   </span>
                 </div>
                 <input
@@ -790,6 +827,7 @@ export function Pricing({ data }: { data: BusinessData }) {
                         return next;
                       });
                   }}
+                  placeholder={slider.placeholder}
                 />
                 <Slider
                   className="mt-2"
@@ -805,6 +843,20 @@ export function Pricing({ data }: { data: BusinessData }) {
                 <p className="mt-1 text-[10px] text-muted-foreground">{slider.hint}</p>
               </div>
             ))}
+            <label className="field max-w-xs">
+              Preço promocional (opcional)
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                value={promo || ""}
+                onChange={(event) => setPromo(Number(event.target.value))}
+                placeholder="Ex.: 39,90"
+              />
+              <span className="text-[10px] text-muted-foreground">
+                Só preencha se for fazer uma oferta. Não pode ficar abaixo do custo.
+              </span>
+            </label>
             <label className="field max-w-xs">
               Preço promocional de oferta (opcional)
               <input

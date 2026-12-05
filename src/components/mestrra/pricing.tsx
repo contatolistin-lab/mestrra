@@ -615,9 +615,12 @@ export function Pricing({ data }: { data: BusinessData }) {
                       const item = data.inventory.find(
                         (entry) => entry.id === row.inventory_item_id,
                       );
-                      return item
-                        ? `${item.name} (usa ${row.quantity_used} ${item.unit_type}; tem ${item.current_stock} ${item.unit_type})`
-                        : "insumo";
+                      if (!item) return "insumo";
+                      const packs =
+                        item.package_quantity > 0 && item.unit_type !== "un"
+                          ? ` ≈ ${(item.current_stock / item.package_quantity).toFixed(2).replace(".", ",")} emb.`
+                          : "";
+                      return `${item.name} (usa ${row.quantity_used} ${item.unit_type}; tem ${item.current_stock} ${item.unit_type}${packs})`;
                     })
                     .join(", ")}
                   . A precificação pode ser salva, mas verifique reposição antes de vender.

@@ -35,6 +35,14 @@ export function Inventory({ data }: { data: BusinessData }) {
   const [editing, setEditing] = useState<InventoryRow | "new" | null>(null);
   const [restocking, setRestocking] = useState<InventoryRow | null>(null);
   const [busy, setBusy] = useState(false);
+  const [restockQty, setRestockQty] = useState(0);
+  const [restockPackages, setRestockPackages] = useState(0);
+
+  function openRestock(item: InventoryRow) {
+    setRestocking(item);
+    setRestockQty(0);
+    setRestockPackages(0);
+  }
 
   const scoped = data.inventory.filter((item) =>
     view === "revenda" ? item.category === "revenda" : item.category !== "revenda",
@@ -83,11 +91,15 @@ export function Inventory({ data }: { data: BusinessData }) {
   async function restock(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!restocking) return;
+    if (!Number.isFinite(restockQty) || restockQty <= 0) {
+      toast.error("Informe uma quantidade de reposição maior que zero.");
+      return;
+    }
     setBusy(true);
     const form = new FormData(event.currentTarget);
     const { error } = await supabase.rpc("restock_item", {
       p_id: restocking.id,
-      p_quantity: formNumber(form, "quantity"),
+      p_quantity: restockQty,
       p_promo: form.get("promo") === "on",
       p_expense: form.get("expense") === "on",
     });
@@ -337,7 +349,7 @@ export function Inventory({ data }: { data: BusinessData }) {
                     </td>
                     <td>
                       <div className="flex items-center gap-1">
-                        <Button variant="outline" size="sm" onClick={() => setRestocking(i)}>
+                        <Button variant="outline" size="sm" onClick={() => openRestock(i)}>
                           <Plus size={12} />
                           Repor
                         </Button>
@@ -417,13 +429,77 @@ export function Inventory({ data }: { data: BusinessData }) {
         onClose={() => setRestocking(null)}
       >
         <form className="space-y-4" onSubmit={restock}>
-          <Field
-            label={`Quantidade comprada (${restocking?.unit_type})`}
-            name="quantity"
-            type="number"
-            min="0.01"
-            required
-          />
+          {restocking && restocking.unit_type !== "un" && restocking.package_quantity > 0 ? (
+            <>
+              <label className="field">
+                Quantidade de embalagens compradas
+                <input
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  value={restockPackages || ""}
+                  onChange={(event) => {
+                    const next = Number(event.target.value);
+                    setRestockPackages(next);
+                    setRestockQty(
+                      Number(((next || 0) * (restocking.package_quantity || 0)).toFixed(4)),
+                    );
+                  }}
+                  required
+                />
+                <span className="text-[10px] text-muted-foreground">
+                  1 embalagem = {restocking.package_quantity} {restocking.unit_type}
+                </span>
+              </label>
+              <label className="field">
+                Total a repor ({restocking.unit_type})
+                <input
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  value={restockQty || ""}
+                  onChange={(event) => {
+                    const next = Number(event.target.value);
+                    setRestockQty(next);
+                    setRestockPackages(
+                      restocking.package_quantity > 0
+                        ? Number((next / restocking.package_quantity).toFixed(4))
+                        : 0,
+                    );
+                  }}
+                  required
+                />
+                <span className="text-[10px] text-muted-foreground">
+                  O estoque e a ficha técnica usam {restocking.unit_type} como unidade base.
+                </span>
+              </label>
+            </>
+          ) : (
+            <label className="field">
+              Quantidade comprada ({restocking?.unit_type || "un"})
+              <input
+                type="number"
+                min="0.01"
+                step="0.01"
+                value={restockQty || ""}
+                onChange={(event) => {
+                  const next = Number(event.target.value);
+                  setRestockQty(next);
+                  setRestockPackages(next);
+                }}
+                required
+              />
+            </label>
+          )}
+          {restocking && restocking.unit_type !== "un" && restocking.package_quantity > 0 && (
+            <p className="text-[11px] text-muted-foreground">
+              {restockPackages || 0} embalagem(ns) ={" "}
+              <strong>
+                {restockQty || 0} {restocking.unit_type}
+              </strong>{" "}
+              de entrada no estoque.
+            </p>
+          )}
           <label className="flex gap-2 text-xs">
             <input type="checkbox" name="promo" defaultChecked={restocking?.is_promo_active} />
             Compra com preço promocional
@@ -433,7 +509,7 @@ export function Inventory({ data }: { data: BusinessData }) {
             Lançar saída automática no fluxo de caixa
           </label>
           <Button type="submit" disabled={busy} className="w-full">
-            {busy ? "Repondo…" : "Confirmar reposição"}
+            {busy ? "Repondo..." : "Confirmar reposição"}
           </Button>
         </form>
       </FormDialog>

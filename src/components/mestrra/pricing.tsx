@@ -61,7 +61,7 @@ export function Pricing({ data }: { data: BusinessData }) {
   const [pain, setPain] = useState("");
   const [hours, setHours] = useState(0);
   const [minutes, setMinutes] = useState(0);
-  const [hourly, setHourly] = useState(0);
+  const [hourly, setHourly] = useState(data.profile?.hourly_rate || 0);
   const [fixed, setFixed] = useState(0);
   const [tax, setTax] = useState(0);
   const [margin, setMargin] = useState(0);
@@ -81,6 +81,30 @@ export function Pricing({ data }: { data: BusinessData }) {
   useEffect(() => {
     setCalculationMode(management.calculationMode);
   }, [management.calculationMode]);
+
+  useEffect(() => {
+    const goal = data.profile?.monthly_income_goal || 0;
+    const hMonth = data.profile?.monthly_work_hours || 0;
+    if (goal > 0 && hMonth > 0) {
+      const r = goal / hMonth;
+      setMyProLabore(goal);
+      setMyHoursMonth(hMonth);
+      setHourly(Number(r.toFixed(2)));
+      setEntered((c) => new Set([...c, "hourly"]));
+    } else if (data.profile?.hourly_rate && data.profile.hourly_rate > 0) {
+      setHourly(data.profile.hourly_rate);
+      setEntered((c) => new Set([...c, "hourly"]));
+    }
+    if ((data.profile?.monthly_fixed_costs || 0) > 0) {
+      setMonthlyFixedCosts(data.profile?.monthly_fixed_costs || 0);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    data.profile?.hourly_rate,
+    data.profile?.monthly_income_goal,
+    data.profile?.monthly_work_hours,
+    data.profile?.monthly_fixed_costs,
+  ]);
 
   const [entered, setEntered] = useState<Set<string>>(new Set());
   const confirm = (key: string) => setEntered((current) => new Set([...current, key]));

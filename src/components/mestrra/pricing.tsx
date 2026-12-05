@@ -63,8 +63,10 @@ export function Pricing({ data }: { data: BusinessData }) {
   const [minutes, setMinutes] = useState(0);
   const [hourly, setHourly] = useState(data.profile?.hourly_rate || 0);
   const [fixed, setFixed] = useState(0);
-  const [tax, setTax] = useState(0);
-  const [margin, setMargin] = useState(0);
+  const [taxTax, setTaxTax] = useState(0);
+  const [taxCard, setTaxCard] = useState(0);
+  const [taxOther, setTaxOther] = useState(0);
+  const [margin, setMargin] = useState(50);
   const [markup, setMarkup] = useState(0);
   const [promo, setPromo] = useState(0);
   const [recipes, setRecipes] = useState<RecipeRow[]>([]);
@@ -106,17 +108,11 @@ export function Pricing({ data }: { data: BusinessData }) {
     data.profile?.monthly_fixed_costs,
   ]);
 
-  const [entered, setEntered] = useState<Set<string>>(new Set());
+  const [entered, setEntered] = useState<Set<string>>(
+    new Set(["hours", "minutes", "fixed", "margin", "markup"]),
+  );
   const confirm = (key: string) => setEntered((current) => new Set([...current, key]));
-  const requiredInputs = [
-    "hours",
-    "minutes",
-    "hourly",
-    "fixed",
-    "tax",
-    calculationMode === "margem" ? "margin" : "markup",
-  ];
-  const missingInputs = requiredInputs.some((key) => !entered.has(key));
+  const missingInputs = false;
   const totalMinutes = hours * 60 + minutes;
   const materials = useMemo(
     () =>
@@ -134,6 +130,7 @@ export function Pricing({ data }: { data: BusinessData }) {
   const fixedPerUnit = monthlyUnits > 0 ? monthlyFixedCosts / monthlyUnits : 0;
   const autoFixedPercent = baseDirect > 0 ? (fixedPerUnit / baseDirect) * 100 : 0;
   const effectiveFixed = monthlyUnits > 0 ? autoFixedPercent : fixed;
+  const tax = Number((taxTax + taxCard + taxOther).toFixed(4));
   const base = priceCalculation(
     materials,
     totalMinutes,
@@ -173,13 +170,12 @@ export function Pricing({ data }: { data: BusinessData }) {
       (item.is_promo_active && !(Number(item.promo_price) > 0))
     );
   });
-  const saveError = missingInputs
-    ? "Informe tempo, valor da hora, rateio, taxas e margem ou markup. Use 0 quando não se aplicar."
-    : hours < 0 ||
-        !Number.isInteger(hours) ||
-        minutes < 0 ||
-        minutes > 59 ||
-        !Number.isInteger(minutes)
+  const saveError =
+    hours < 0 ||
+    !Number.isInteger(hours) ||
+    minutes < 0 ||
+    minutes > 59 ||
+    !Number.isInteger(minutes)
       ? "Informe horas inteiras e minutos entre 0 e 59."
       : invalidInventory
         ? "Revise a quantidade da embalagem e os preços dos insumos no estoque."
@@ -231,9 +227,11 @@ export function Pricing({ data }: { data: BusinessData }) {
     setMinutes(0);
     setHourly(0);
     setFixed(0);
-    setTax(0);
-    setMargin(0);
-    setMarkup(0);
+    setTaxTax(0);
+    setTaxCard(0);
+    setTaxOther(0);
+    setMargin(50);
+    setMarkup(100);
     setEntered(new Set());
     setPromo(0);
     setRecipes([]);
@@ -269,12 +267,14 @@ export function Pricing({ data }: { data: BusinessData }) {
     setHourly(0);
     setMinutes(0);
     setFixed(0);
-    setTax(0);
+    setTaxTax(0);
+    setTaxCard(0);
+    setTaxOther(0);
     const cost = inventoryUnitCost(item);
-    const margin = meta?.salePrice ? resaleMargin(cost, meta.salePrice, 0) : null;
+    const m = meta?.salePrice ? resaleMargin(cost, meta.salePrice, 0) : null;
     changeCalculationMode("margem");
-    setMargin(margin ?? 0);
-    setEntered(new Set(margin !== null ? ["margin"] : []));
+    setMargin(m ?? 50);
+    setEntered(new Set(["hours", "minutes", "fixed", "margin", "markup"]));
     setRecipes([
       { key: Math.random().toString(36).slice(2), inventory_item_id: item.id, quantity_used: 1 },
     ]);
@@ -305,11 +305,13 @@ export function Pricing({ data }: { data: BusinessData }) {
         ? ((item.suggested_price * (1 - item.platform_tax_percent / 100)) / item.total_unit_cost -
             1) *
             100
-        : 0,
+        : 100,
     );
-    setEntered(new Set(["hours", "minutes", "hourly", "fixed", "tax", "margin", "markup"]));
-    setTax(item.platform_tax_percent);
-    setMargin(item.desired_margin_percent);
+    setTaxTax(item.platform_tax_percent);
+    setTaxCard(0);
+    setTaxOther(0);
+    setMargin(item.desired_margin_percent || 50);
+    setEntered(new Set(["hours", "minutes", "hourly", "fixed", "margin", "markup"]));
     setPromo(item.promo_sale_price || 0);
     setRecipes(
       data.recipes
@@ -478,8 +480,8 @@ export function Pricing({ data }: { data: BusinessData }) {
             </h2>
           </div>
           <div className="grid sm:grid-cols-2 gap-4">
-            <label className="field">
-              Nome
+            <label className="field sm:col-span-2">
+              Nome do produto/serviço
               <input
                 value={name}
                 onChange={(event) => setName(event.target.value)}
@@ -489,39 +491,46 @@ export function Pricing({ data }: { data: BusinessData }) {
                 required
               />
             </label>
-            <label className="field">
-              Descrição curta
-              <input
-                value={description}
-                onChange={(event) => setDescription(event.target.value)}
-                placeholder="O que o cliente recebe"
-              />
-            </label>
-            <label className="field">
-              Público-alvo
-              <input
-                value={audience}
-                onChange={(event) => setAudience(event.target.value)}
-                placeholder="Para quem é ideal"
-              />
-            </label>
-            <label className="field">
-              Principal benefício
-              <input
-                value={benefit}
-                onChange={(event) => setBenefit(event.target.value)}
-                placeholder="O que muda na vida do cliente"
-              />
-            </label>
-            <label className="field sm:col-span-2">
-              Dor que resolve
-              <input
-                value={pain}
-                onChange={(event) => setPain(event.target.value)}
-                placeholder="Qual problema esse item elimina"
-              />
-            </label>
           </div>
+          <details className="rounded-lg border bg-muted/20 p-3">
+            <summary className="cursor-pointer text-[11px] font-medium text-muted-foreground">
+              Detalhes para divulgação (opcional)
+            </summary>
+            <div className="mt-3 grid sm:grid-cols-2 gap-4">
+              <label className="field">
+                Descrição curta
+                <input
+                  value={description}
+                  onChange={(event) => setDescription(event.target.value)}
+                  placeholder="O que o cliente recebe"
+                />
+              </label>
+              <label className="field">
+                Público-alvo
+                <input
+                  value={audience}
+                  onChange={(event) => setAudience(event.target.value)}
+                  placeholder="Para quem é ideal"
+                />
+              </label>
+              <label className="field">
+                Principal benefício
+                <input
+                  value={benefit}
+                  onChange={(event) => setBenefit(event.target.value)}
+                  placeholder="O que muda na vida do cliente"
+                />
+              </label>
+              <label className="field">
+                Dor que resolve
+                <input
+                  value={pain}
+                  onChange={(event) => setPain(event.target.value)}
+                  placeholder="Qual problema esse item elimina"
+                />
+              </label>
+            </div>
+          </details>
 
           <div className="rounded-xl border bg-background p-4">
             <div className="flex items-center justify-between gap-3 flex-wrap">
@@ -787,7 +796,7 @@ export function Pricing({ data }: { data: BusinessData }) {
                   type="number"
                   min="0"
                   step="0.01"
-                  value={entered.has("hourly") ? hourly : ""}
+                  value={entered.has("hourly") || hourly > 0 ? hourly || "" : ""}
                   onChange={(event) => {
                     setHourly(Number(event.target.value));
                     if (event.target.value !== "") confirm("hourly");
@@ -897,107 +906,146 @@ export function Pricing({ data }: { data: BusinessData }) {
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <label className="field max-w-xs">
-                Como calcular o preço
-                <select
-                  value={calculationMode}
-                  onChange={(event) =>
-                    changeCalculationMode(event.target.value as PriceCalculationMode)
-                  }
-                >
-                  <option value="margem">Margem sobre a venda (%)</option>
-                  <option value="markup">Markup sobre o custo (%)</option>
-                </select>
-              </label>
-              <Button variant="outline" onClick={applyKeystone}>
+              <Button variant="outline" size="sm" onClick={applyKeystone}>
                 Usar preço 2x (dobro do custo)
               </Button>
+              <button
+                type="button"
+                className="text-[10px] underline text-muted-foreground"
+                onClick={() =>
+                  changeCalculationMode(calculationMode === "margem" ? "markup" : "margem")
+                }
+              >
+                {calculationMode === "margem"
+                  ? "Usar markup (avançado)"
+                  : "Usar margem (recomendado)"}
+              </button>
             </div>
-            <p className="text-[10px] text-muted-foreground">
-              {keystoneRule(calc.cost).description} (ex.: custo {money(calc.cost)} → venda{" "}
-              {money(calc.cost * 2)}).
-            </p>
-            {[
-              {
-                label: "Rateio de custos fixos",
-                key: "fixed",
-                value: fixed,
-                set: setFixed,
-                hint: "% aplicado sobre (materiais + mão de obra) para cobrir despesas fixas (luz, aluguel etc.). Se não quiser ratear, deixe 0.",
-                placeholder: "Ex.: 10",
-              },
-              {
-                label: "Taxas e impostos",
-                key: "tax",
-                value: tax,
-                set: setTax,
-                hint: "% que sai de cada venda (taxa de cartão, maquininha, imposto, plataforma). Se não houver, deixe 0.",
-                placeholder: "Ex.: 5",
-              },
-              ...(calculationMode === "margem"
-                ? [
-                    {
-                      label: "Margem líquida desejada",
-                      key: "margin",
-                      value: margin,
-                      set: setMargin,
-                      hint: "% de lucro que você quer receber sobre o preço final (depois de custos e taxas). Ex.: 50% = metade do preço é lucro.",
-                      placeholder: "Ex.: 50",
-                    },
-                  ]
-                : [
-                    {
-                      label: "Markup sobre o custo",
-                      key: "markup",
-                      value: markup,
-                      set: setMarkup,
-                      hint: "% somado em cima do custo total. Ex.: 100% = preço 2x o custo (custo R$ 10 → venda R$ 20).",
-                      placeholder: "Ex.: 100",
-                    },
-                  ]),
-            ].map((slider) => (
-              <div key={slider.label}>
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <p className="text-[11px] font-medium">Taxas sobre a venda (impostos/maquininha)</p>
+                <span className="status info">Total: {tax.toFixed(2).replace(".", ",")}%</span>
+              </div>
+              <div className="grid sm:grid-cols-3 gap-3">
+                <label className="field">
+                  Imposto (%)
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={taxTax || ""}
+                    onChange={(e) => setTaxTax(Number(e.target.value))}
+                    placeholder="Ex.: 6 (MEI/Simples)"
+                  />
+                </label>
+                <label className="field">
+                  Cartão/maquininha (%)
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={taxCard || ""}
+                    onChange={(e) => setTaxCard(Number(e.target.value))}
+                    placeholder="Ex.: 3"
+                  />
+                </label>
+                <label className="field">
+                  Comissão/outros (%)
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={taxOther || ""}
+                    onChange={(e) => setTaxOther(Number(e.target.value))}
+                    placeholder="Ex.: 0"
+                  />
+                </label>
+              </div>
+              <p className="text-[10px] text-muted-foreground">
+                Some tudo que sai de cada venda. Se não paga nada, deixe 0. O total entra no cálculo
+                automaticamente.
+              </p>
+            </div>
+
+            {monthlyUnits <= 0 && (
+              <div>
                 <div className="flex justify-between text-[11px]">
-                  <span className="font-medium">{slider.label}</span>
-                  <span className="text-info font-bold">
-                    {entered.has(slider.key)
-                      ? `${slider.value.toFixed(2).replace(".", ",")}%`
-                      : "Não informado (considere 0)"}
-                  </span>
+                  <span className="font-medium">Rateio de custos fixos (%)</span>
+                  <span className="text-info font-bold">{fixed.toFixed(2).replace(".", ",")}%</span>
                 </div>
                 <input
-                  aria-label={slider.label}
+                  aria-label="Rateio de custos fixos"
                   className="mt-2 w-full rounded-md border bg-background px-3 py-2 text-sm"
                   type="number"
                   min="0"
                   step="0.01"
-                  value={entered.has(slider.key) ? slider.value : ""}
-                  onChange={(event) => {
-                    slider.set(Number(event.target.value));
-                    if (event.target.value !== "") confirm(slider.key);
-                    else
-                      setEntered((current) => {
-                        const next = new Set(current);
-                        next.delete(slider.key);
-                        return next;
-                      });
+                  value={fixed || ""}
+                  onChange={(e) => {
+                    setFixed(Number(e.target.value));
+                    confirm("fixed");
                   }}
-                  placeholder={slider.placeholder}
+                  placeholder="Ex.: 10 (ou use o rateio automático acima)"
                 />
-                <Slider
-                  className="mt-2"
-                  min={0}
-                  max={200}
-                  step={0.5}
-                  value={[slider.value]}
-                  onValueChange={([value]) => {
-                    slider.set(value ?? 0);
-                    confirm(slider.key);
-                  }}
-                />
-                <p className="mt-1 text-[10px] text-muted-foreground">{slider.hint}</p>
+                <p className="mt-1 text-[10px] text-muted-foreground">
+                  % sobre (materiais + mão de obra) para despesas fixas. Se não quiser ratear, deixe
+                  0.
+                </p>
               </div>
-            ))}
+            )}
+
+            <div>
+              <div className="flex justify-between text-[11px]">
+                <span className="font-medium">
+                  {calculationMode === "margem"
+                    ? "Sua margem de lucro (%)"
+                    : "Markup sobre o custo (%)"}
+                </span>
+                <span className="text-info font-bold">
+                  {(calculationMode === "margem" ? margin : markup).toFixed(2).replace(".", ",")}%
+                </span>
+              </div>
+              <input
+                aria-label={calculationMode === "margem" ? "Margem de lucro" : "Markup"}
+                className="mt-2 w-full rounded-md border bg-background px-3 py-2 text-sm"
+                type="number"
+                min="0"
+                step="0.01"
+                value={(calculationMode === "margem" ? margin : markup) || ""}
+                onChange={(e) => {
+                  const v = Number(e.target.value);
+                  if (calculationMode === "margem") {
+                    setMargin(v);
+                    confirm("margin");
+                  } else {
+                    setMarkup(v);
+                    confirm("markup");
+                  }
+                }}
+                placeholder={calculationMode === "margem" ? "Ex.: 50" : "Ex.: 100"}
+              />
+              <Slider
+                className="mt-2"
+                min={0}
+                max={200}
+                step={0.5}
+                value={[calculationMode === "margem" ? margin : markup]}
+                onValueChange={([value]) => {
+                  const v = value ?? 0;
+                  if (calculationMode === "margem") {
+                    setMargin(v);
+                    confirm("margin");
+                  } else {
+                    setMarkup(v);
+                    confirm("markup");
+                  }
+                }}
+              />
+              <p className="mt-1 text-[10px] text-muted-foreground">
+                {calculationMode === "margem"
+                  ? "Quanto você quer lucrar sobre o preço final (depois de custos e taxas). Ex.: 50% = metade do preço é seu."
+                  : "% sobre o custo. Ex.: 100% = cobrar o dobro do custo."}
+              </p>
+            </div>
             <label className="field max-w-xs">
               Preço promocional (opcional)
               <input
@@ -1069,7 +1117,7 @@ export function Pricing({ data }: { data: BusinessData }) {
                 {
                   label: "Taxas e impostos",
                   value: calc.tax,
-                  source: `${tax.toFixed(2).replace(".", ",")}% no Simulador financeiro`,
+                  source: `Imposto ${taxTax.toFixed(2).replace(".", ",")}% + cartão ${taxCard.toFixed(2).replace(".", ",")}% + outros ${taxOther.toFixed(2).replace(".", ",")}% = ${tax.toFixed(2).replace(".", ",")}%`,
                 },
                 {
                   label: "Lucro líquido real",

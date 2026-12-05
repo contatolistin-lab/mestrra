@@ -20,6 +20,7 @@ export type Database = {
           created_at: string
           email: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           created_at?: string
@@ -65,6 +66,7 @@ export type Database = {
           user_id: string
           visitors: number
         }
+        ComputedFields: never
         Insert: {
           acquisition_spend?: number
           active_customers?: number
@@ -151,6 +153,7 @@ export type Database = {
           type: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           category: string
@@ -220,6 +223,7 @@ export type Database = {
           total_unit_cost: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           created_at?: string
@@ -281,6 +285,7 @@ export type Database = {
           inventory_item_id: string
           quantity_used: number
         }
+        ComputedFields: never
         Insert: {
           catalog_item_id: string
           id?: string
@@ -328,6 +333,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           category?: string
           current_stock?: number
@@ -339,8 +345,8 @@ export type Database = {
           promo_price?: number | null
           regular_price: number
           supplier_name?: string | null
-          unit_cost_active?: number | null
-          unit_cost_regular?: number | null
+          unit_cost_active?: never
+          unit_cost_regular?: never
           unit_type?: string
           updated_at?: string
           user_id: string
@@ -356,8 +362,8 @@ export type Database = {
           promo_price?: number | null
           regular_price?: number
           supplier_name?: string | null
-          unit_cost_active?: number | null
-          unit_cost_regular?: number | null
+          unit_cost_active?: never
+          unit_cost_regular?: never
           unit_type?: string
           updated_at?: string
           user_id?: string
@@ -379,6 +385,7 @@ export type Database = {
           user_id: string
           verifier: string
         }
+        ComputedFields: never
         Insert: {
           expires_at: string
           state: string
@@ -421,6 +428,7 @@ export type Database = {
           unit_price_charged: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           catalog_item_id: string
           checkout_url?: string | null
@@ -486,6 +494,7 @@ export type Database = {
           updated_at: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           access_token: string
           expires_at?: string | null
@@ -539,6 +548,7 @@ export type Database = {
           updated_at: string
           visitors: number
         }
+        ComputedFields: never
         Insert: {
           acquisition_spend?: number
           cash_balance?: number
@@ -607,6 +617,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           activated_at?: string | null
           amount?: number
@@ -654,6 +665,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           catalog_item_id: string
           id?: string
@@ -703,6 +715,7 @@ export type Database = {
           monthly_work_hours: number
           mp_connected: boolean
         }
+        ComputedFields: never
         Insert: {
           business_name?: string | null
           business_type?: string
@@ -743,6 +756,7 @@ export type Database = {
           total_amount: number | null
           user_id: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "orders_user_id_fkey"
@@ -782,6 +796,7 @@ export type Database = {
           visitor_to_customer: number | null
           visitor_to_trial: number | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "admin_metrics_user_id_fkey"
@@ -795,7 +810,7 @@ export type Database = {
     }
     Functions: {
       admin_marketplace_sales_summary: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           cancelled: number
           gross_paid: number

@@ -70,6 +70,13 @@ export function Pricing({ data }: { data: BusinessData }) {
   const [recipes, setRecipes] = useState<RecipeRow[]>([]);
   const [picker, setPicker] = useState(emptyRecipe());
   const [saving, setSaving] = useState(false);
+  const [myProLabore, setMyProLabore] = useState(data.profile?.monthly_income_goal || 0);
+  const [myHoursMonth, setMyHoursMonth] = useState(data.profile?.monthly_work_hours || 0);
+  const [monthlyFixedCosts, setMonthlyFixedCosts] = useState(
+    data.profile?.monthly_fixed_costs || 0,
+  );
+  const [monthlyUnits, setMonthlyUnits] = useState(0);
+  const [discountSim, setDiscountSim] = useState(0);
 
   useEffect(() => {
     setCalculationMode(management.calculationMode);
@@ -96,11 +103,18 @@ export function Pricing({ data }: { data: BusinessData }) {
       }, 0),
     [recipes, data.inventory],
   );
+
+  const autoHourly = myHoursMonth > 0 ? myProLabore / myHoursMonth : 0;
+  const autoMinute = autoHourly / 60;
+  const baseDirect = materials + (totalMinutes / 60) * hourly;
+  const fixedPerUnit = monthlyUnits > 0 ? monthlyFixedCosts / monthlyUnits : 0;
+  const autoFixedPercent = baseDirect > 0 ? (fixedPerUnit / baseDirect) * 100 : 0;
+  const effectiveFixed = monthlyUnits > 0 ? autoFixedPercent : fixed;
   const base = priceCalculation(
     materials,
     totalMinutes,
     hourly,
-    fixed,
+    effectiveFixed,
     tax,
     calculationMode === "margem" ? margin : 0,
   );
@@ -118,6 +132,13 @@ export function Pricing({ data }: { data: BusinessData }) {
     profit: advanced.profit,
     valid: base.valid && advanced.valid,
   };
+  const breakEvenPrice = calc.cost > 0 && tax < 100 ? calc.cost / (1 - tax / 100) : 0;
+  const maxDiscountPercent =
+    calc.price > 0 ? Math.max(0, ((calc.price - breakEvenPrice) / calc.price) * 100) : 0;
+  const simulatedPrice = calc.price * (1 - Math.min(Math.max(discountSim, 0), 100) / 100);
+  const simulatedProfit = simulatedPrice - calc.cost - simulatedPrice * (tax / 100);
+  const simulatedMargin = simulatedPrice > 0 ? (simulatedProfit / simulatedPrice) * 100 : 0;
+  const percentSum = tax + (calculationMode === "margem" ? margin : 0);
   const invalidInventory = recipes.some((row) => {
     const item = data.inventory.find((entry) => entry.id === row.inventory_item_id);
     return (
@@ -630,10 +651,67 @@ export function Pricing({ data }: { data: BusinessData }) {
           </div>
 
           <div className="rounded-xl border bg-background p-4">
-            <p className="text-sm font-semibold">Tempo e valor da sua mão de obra</p>
+            <p className="text-sm font-semibold">Quanto vale seu tempo (mão de obra)</p>
             <p className="mt-1 text-[11px] text-muted-foreground">
-              Informe quanto tempo você leva para fazer 1 unidade e quanto vale sua hora. O custo da
-              mão de obra entra no preço automaticamente.
+              Calcule sua hora automaticamente a partir do seu pró-labore. Depois aplique no
+              produto.
+            </p>
+            <div className="mt-4 rounded-lg bg-muted/40 p-3 space-y-3">
+              <p className="text-[11px] font-medium">Calculadora rápida da sua hora</p>
+              <div className="grid sm:grid-cols-2 gap-3">
+                <label className="field">
+                  Quanto quero ganhar por mês (pró-labore) (R$)
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={myProLabore || ""}
+                    onChange={(e) => {
+                      const v = Number(e.target.value);
+                      setMyProLabore(v);
+                      if (myHoursMonth > 0) {
+                        const r = v / myHoursMonth;
+                        setHourly(Number(r.toFixed(2)));
+                        confirm("hourly");
+                      }
+                    }}
+                    placeholder="Ex.: 3000"
+                  />
+                </label>
+                <label className="field">
+                  Horas que trabalho por mês
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={myHoursMonth || ""}
+                    onChange={(e) => {
+                      const v = Number(e.target.value);
+                      setMyHoursMonth(v);
+                      if (v > 0) {
+                        const r = myProLabore / v;
+                        setHourly(Number(r.toFixed(2)));
+                        confirm("hourly");
+                      }
+                    }}
+                    placeholder="Ex.: 160"
+                  />
+                </label>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                <span className="status info">Sua hora: {money(autoHourly)}</span>
+                <span className="status info">Por minuto: {preciseMoney(autoMinute)}</span>
+                <span className="text-[10px] text-muted-foreground">
+                  (aplicado automaticamente no cálculo)
+                </span>
+              </div>
+              <p className="text-[10px] text-muted-foreground">
+                Cálculo: pró-labore ÷ horas/mês = valor da hora (e ÷ 60 = valor por minuto). Não
+                duplica o pró-labore: use aqui OU lance como custo fixo.
+              </p>
+            </div>
+            <p className="mt-4 text-[11px] text-muted-foreground">
+              Tempo para fazer 1 unidade (o custo entra no preço automaticamente):
             </p>
             <div className="mt-4 grid sm:grid-cols-3 gap-4">
               <label className="field">
@@ -728,6 +806,59 @@ export function Pricing({ data }: { data: BusinessData }) {
               <p className="mt-1 text-[11px] text-muted-foreground">
                 Ajuste os percentuais para chegar no preço de venda. Se um custo não existe no seu
                 caso, deixe em 0.
+              </p>
+            </div>
+            <div className="rounded-lg bg-muted/40 p-3 space-y-3">
+              <p className="text-[11px] font-medium">
+                Rateio automático de custos fixos (opcional)
+              </p>
+              <div className="grid sm:grid-cols-2 gap-3">
+                <label className="field">
+                  Custos fixos do mês (R$)
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={monthlyFixedCosts || ""}
+                    onChange={(e) => {
+                      const v = Number(e.target.value);
+                      setMonthlyFixedCosts(v);
+                    }}
+                    placeholder="Ex.: aluguel, luz, internet"
+                  />
+                </label>
+                <label className="field">
+                  Quantas unidades vende por mês
+                  <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={monthlyUnits || ""}
+                    onChange={(e) => {
+                      const v = Number(e.target.value);
+                      setMonthlyUnits(v);
+                    }}
+                    placeholder="Ex.: 100"
+                  />
+                </label>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                <span className="status info">
+                  Custo fixo/unidade:{" "}
+                  {money(monthlyUnits > 0 ? monthlyFixedCosts / monthlyUnits : 0)}
+                </span>
+                <span className="status info">
+                  Rateio: {autoFixedPercent.toFixed(2).replace(".", ",")}%
+                </span>
+                {monthlyUnits > 0 && (
+                  <span className="text-[10px] text-muted-foreground">
+                    (aplicado automaticamente no cálculo)
+                  </span>
+                )}
+              </div>
+              <p className="text-[10px] text-muted-foreground">
+                Cálculo: custo fixo mensal ÷ unidades vendidas = custo fixo por unidade. O % é
+                aplicado sobre (materiais + mão de obra).
               </p>
             </div>
             <div className="rounded-lg bg-muted/40 p-3 text-[11px] text-muted-foreground space-y-1">
@@ -904,7 +1035,7 @@ export function Pricing({ data }: { data: BusinessData }) {
                 {
                   label: "Custos fixos",
                   value: calc.fixed,
-                  source: `${fixed.toFixed(2).replace(".", ",")}% sobre materiais + mão de obra no Simulador financeiro`,
+                  source: `${effectiveFixed.toFixed(2).replace(".", ",")}% sobre materiais + mão de obra${monthlyUnits > 0 ? " (rateio automático)" : " (manual)"}`,
                 },
                 {
                   label: "Custo direto total",
@@ -953,6 +1084,53 @@ export function Pricing({ data }: { data: BusinessData }) {
                 Ajuste taxas, margem ou markup para obter um preço válido.
               </p>
             )}
+            {percentSum >= 100 && (
+              <p className="mt-2 text-[11px] text-primary">
+                A soma de taxas + margem passou de 100%. Isso dá prejuízo/valor inválido.
+              </p>
+            )}
+            {promo > 0 && breakEvenPrice > 0 && promo < breakEvenPrice && (
+              <p className="mt-2 text-[11px] text-primary">
+                Promoção abaixo do ponto de equilíbrio ({money(breakEvenPrice)}). Você vai ter
+                prejuízo.
+              </p>
+            )}
+            <div className="mt-4 rounded-lg bg-brand-foreground/5 p-3 space-y-2 text-[11px]">
+              <div className="flex justify-between">
+                <span className="text-brand-foreground/65">Preço mínimo (ponto de equilíbrio)</span>
+                <strong>{money(breakEvenPrice)}</strong>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-brand-foreground/65">Desconto máximo sem prejuízo</span>
+                <strong>{maxDiscountPercent.toFixed(1).replace(".", ",")}%</strong>
+              </div>
+              <div className="pt-1">
+                <div className="flex justify-between">
+                  <span className="text-brand-foreground/65">Simular desconto</span>
+                  <span className="font-medium">{discountSim}%</span>
+                </div>
+                <Slider
+                  className="mt-2"
+                  min={0}
+                  max={80}
+                  step={1}
+                  value={[discountSim]}
+                  onValueChange={([v]) => setDiscountSim(v ?? 0)}
+                />
+                <div className="mt-2 flex justify-between text-[10px] text-brand-foreground/65">
+                  <span>
+                    Preço:{" "}
+                    <strong className="text-brand-foreground">{money(simulatedPrice)}</strong>
+                  </span>
+                  <span>
+                    Lucro:{" "}
+                    <strong className={simulatedProfit >= 0 ? "text-primary" : "text-destructive"}>
+                      {money(simulatedProfit)} ({simulatedMargin.toFixed(1).replace(".", ",")}%)
+                    </strong>
+                  </span>
+                </div>
+              </div>
+            </div>
             <div className="mt-6 space-y-2">
               {saveError && (editing || name.trim() || recipes.length > 0) && (
                 <p className="rounded-lg bg-primary/10 px-3 py-2 text-[11px] text-primary">

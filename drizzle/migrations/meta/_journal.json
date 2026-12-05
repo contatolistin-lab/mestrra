@@ -8,6 +8,20 @@
       "when": 1795056027494,
       "tag": "0000_mestrra_business_platform",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796492911779,
+      "tag": "0001_explicit_pricing_profile_inputs",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796493030138,
+      "tag": "0002_allow_unconfigured_profile_hours",
+      "breakpoints": true
     }
   ]
 }

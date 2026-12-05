@@ -1,0 +1,2 @@
+ALTER TABLE public.profiles DROP CONSTRAINT profiles_monthly_work_hours_check;
+ALTER TABLE public.profiles ADD CONSTRAINT profiles_monthly_work_hours_check CHECK (monthly_work_hours > 0 OR (monthly_work_hours = 0 AND NOT pricing_inputs_confirmed));

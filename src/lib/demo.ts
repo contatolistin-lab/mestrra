@@ -192,6 +192,7 @@ export function demoBusiness(): BusinessData {
       monthly_work_hours: 160,
       monthly_fixed_costs: 850,
       hourly_rate: 62.5,
+      pricing_inputs_confirmed: true,
       mp_connected: false,
       created_at: stamp(1),
     },

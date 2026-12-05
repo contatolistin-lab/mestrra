@@ -26,7 +26,14 @@ import {
   type PriceCalculationMode,
   type RetailMeta,
 } from "@/lib/management";
-import { money, priceCalculation, pricingError } from "@/lib/mestrra";
+import {
+  money,
+  preciseMoney,
+  inventoryUnitCost,
+  fixedAllocationPercent,
+  priceCalculation,
+  pricingError,
+} from "@/lib/mestrra";
 import { toast } from "sonner";
 import { PriceBandsPanel, ProductionPanel, RetailPanel } from "./management";
 
@@ -54,11 +61,11 @@ export function Pricing({ data }: { data: BusinessData }) {
   const [pain, setPain] = useState("");
   const [hours, setHours] = useState(0);
   const [minutes, setMinutes] = useState(0);
-  const [hourly, setHourly] = useState(data.profile?.hourly_rate || 0);
-  const [fixed, setFixed] = useState(management.fiscal.fixedCostPercent);
-  const [tax, setTax] = useState(management.fiscal.defaultTaxPercent);
-  const [margin, setMargin] = useState(50);
-  const [markup, setMarkup] = useState(100);
+  const [hourly, setHourly] = useState(0);
+  const [fixed, setFixed] = useState(0);
+  const [tax, setTax] = useState(0);
+  const [margin, setMargin] = useState(0);
+  const [markup, setMarkup] = useState(0);
   const [promo, setPromo] = useState(0);
   const [recipes, setRecipes] = useState<RecipeRow[]>([]);
   const [picker, setPicker] = useState(emptyRecipe());
@@ -68,14 +75,23 @@ export function Pricing({ data }: { data: BusinessData }) {
     setCalculationMode(management.calculationMode);
   }, [management.calculationMode]);
 
+  const [entered, setEntered] = useState<Set<string>>(new Set());
+  const confirm = (key: string) => setEntered((current) => new Set([...current, key]));
+  const requiredInputs = [
+    "hours",
+    "minutes",
+    "hourly",
+    "fixed",
+    "tax",
+    calculationMode === "margem" ? "margin" : "markup",
+  ];
+  const missingInputs = requiredInputs.some((key) => !entered.has(key));
   const totalMinutes = hours * 60 + minutes;
   const materials = useMemo(
     () =>
       recipes.reduce((sum, row) => {
         const item = data.inventory.find((entry) => entry.id === row.inventory_item_id);
-        const cost = item
-          ? (item.unit_cost_active ?? item.regular_price / (item.package_quantity || 1))
-          : 0;
+        const cost = item ? inventoryUnitCost(item) : 0;
         return sum + cost * row.quantity_used;
       }, 0),
     [recipes, data.inventory],
@@ -102,29 +118,49 @@ export function Pricing({ data }: { data: BusinessData }) {
     profit: advanced.profit,
     valid: base.valid && advanced.valid,
   };
-  const saveError = !recipes.length
-    ? "Adicione pelo menos 1 insumo do estoque com quantidade usada."
-    : pricingError({
-        name,
-        totalMinutes,
-        hourly,
-        fixedPercent: fixed,
-        taxPercent: tax,
-        margin: calculationMode === "markup" ? advanced.effectiveMargin : margin,
-        promo,
-        cost: calc.cost,
-        price: calc.price,
-        priceValid: calc.valid,
-        recipes,
-      });
+  const invalidInventory = recipes.some((row) => {
+    const item = data.inventory.find((entry) => entry.id === row.inventory_item_id);
+    return (
+      !item ||
+      item.package_quantity <= 0 ||
+      !Number.isFinite(item.package_quantity) ||
+      item.regular_price < 0 ||
+      (item.is_promo_active && !(Number(item.promo_price) > 0))
+    );
+  });
+  const saveError = missingInputs
+    ? "Informe tempo, valor da hora, rateio, taxas e margem ou markup. Use 0 quando não se aplicar."
+    : hours < 0 ||
+        !Number.isInteger(hours) ||
+        minutes < 0 ||
+        minutes > 59 ||
+        !Number.isInteger(minutes)
+      ? "Informe horas inteiras e minutos entre 0 e 59."
+      : invalidInventory
+        ? "Revise a quantidade da embalagem e os preços dos insumos no estoque."
+        : !recipes.length
+          ? "Adicione pelo menos 1 insumo do estoque com quantidade usada."
+          : pricingError({
+              name,
+              totalMinutes,
+              hourly,
+              fixedPercent: fixed,
+              taxPercent: tax,
+              margin: calculationMode === "markup" ? advanced.effectiveMargin : margin,
+              promo,
+              cost: calc.cost,
+              price: calc.price,
+              priceValid: calc.valid,
+              recipes,
+            });
   const promoRisks = recipes.filter((row) => {
     const item = data.inventory.find((entry) => entry.id === row.inventory_item_id);
-    return !!item?.is_promo_active && (item.unit_cost_regular ?? 0) > (item.unit_cost_active ?? 0);
+    return !!item?.is_promo_active && inventoryUnitCost(item, true) > inventoryUnitCost(item);
   });
   const riskValue = promoRisks.reduce((sum, row) => {
     const item = data.inventory.find((entry) => entry.id === row.inventory_item_id);
     return (
-      sum + row.quantity_used * ((item?.unit_cost_regular ?? 0) - (item?.unit_cost_active ?? 0))
+      sum + row.quantity_used * (item ? inventoryUnitCost(item, true) - inventoryUnitCost(item) : 0)
     );
   }, 0);
   const insufficient = recipes.filter((row) => {
@@ -148,14 +184,12 @@ export function Pricing({ data }: { data: BusinessData }) {
     setPain("");
     setHours(0);
     setMinutes(0);
-    setHourly(data.profile?.hourly_rate || 0);
-    setFixed(management.fiscal.fixedCostPercent);
-    setTax(
-      nextMode === "servico"
-        ? management.fiscal.serviceTaxPercent
-        : management.fiscal.defaultTaxPercent,
-    );
-    setMargin(50);
+    setHourly(0);
+    setFixed(0);
+    setTax(0);
+    setMargin(0);
+    setMarkup(0);
+    setEntered(new Set());
     setPromo(0);
     setRecipes([]);
     setPicker(emptyRecipe());
@@ -169,7 +203,7 @@ export function Pricing({ data }: { data: BusinessData }) {
   function applyKeystone() {
     changeCalculationMode("markup");
     setMarkup(100);
-    setTax(0);
+    setEntered((current) => new Set([...current, "markup"]));
     toast.success(keystoneRule(calc.cost).description);
   }
 
@@ -190,13 +224,12 @@ export function Pricing({ data }: { data: BusinessData }) {
     setHourly(0);
     setMinutes(0);
     setFixed(0);
-    setTax(management.fiscal.defaultTaxPercent);
-    const cost = item.unit_cost_active ?? item.regular_price / (item.package_quantity || 1);
-    const margin = meta?.salePrice
-      ? resaleMargin(cost, meta.salePrice, management.fiscal.defaultTaxPercent)
-      : null;
+    setTax(0);
+    const cost = inventoryUnitCost(item);
+    const margin = meta?.salePrice ? resaleMargin(cost, meta.salePrice, 0) : null;
     changeCalculationMode("margem");
-    setMargin(margin ?? 50);
+    setMargin(margin ?? 0);
+    setEntered(new Set(margin !== null ? ["margin"] : []));
     setRecipes([
       { key: Math.random().toString(36).slice(2), inventory_item_id: item.id, quantity_used: 1 },
     ]);
@@ -218,17 +251,18 @@ export function Pricing({ data }: { data: BusinessData }) {
     setPain(item.pain_point_solved || "");
     setHours(Math.floor(item.execution_minutes / 60));
     setMinutes(item.execution_minutes % 60);
-    setHourly(
-      item.labor_cost && item.execution_minutes
-        ? (item.labor_cost / item.execution_minutes) * 60
-        : data.profile?.hourly_rate || 0,
-    );
-    const savedCost = item.total_unit_cost || item.materials_cost + item.labor_cost;
+    setHourly(item.execution_minutes > 0 ? (item.labor_cost / item.execution_minutes) * 60 : 0);
     setFixed(
-      item.fixed_cost_allocation && savedCost > 0
-        ? (item.fixed_cost_allocation / savedCost) * 100
-        : 10,
+      fixedAllocationPercent(item.materials_cost, item.labor_cost, item.fixed_cost_allocation),
     );
+    setMarkup(
+      item.total_unit_cost > 0
+        ? ((item.suggested_price * (1 - item.platform_tax_percent / 100)) / item.total_unit_cost -
+            1) *
+            100
+        : 0,
+    );
+    setEntered(new Set(["hours", "minutes", "hourly", "fixed", "tax", "margin", "markup"]));
     setTax(item.platform_tax_percent);
     setMargin(item.desired_margin_percent);
     setPromo(item.promo_sale_price || 0);
@@ -257,6 +291,10 @@ export function Pricing({ data }: { data: BusinessData }) {
   }
 
   async function save(goToCopiloto: boolean) {
+    if (saveError) {
+      toast.error(saveError);
+      return;
+    }
     if (!recipes.length) {
       toast.error("Adicione pelo menos 1 insumo do estoque com quantidade usada.");
       return;
@@ -472,7 +510,10 @@ export function Pricing({ data }: { data: BusinessData }) {
                 </select>
               </label>
               <label className="field">
-                Quantidade usada
+                Quantidade usada (
+                {data.inventory.find((item) => item.id === picker.inventory_item_id)?.unit_type ||
+                  "unidade base"}
+                )
                 <input
                   type="number"
                   min="0.01"
@@ -502,9 +543,7 @@ export function Pricing({ data }: { data: BusinessData }) {
                 <tbody>
                   {recipes.map((row) => {
                     const item = data.inventory.find((entry) => entry.id === row.inventory_item_id);
-                    const unit = item
-                      ? (item.unit_cost_active ?? item.regular_price / (item.package_quantity || 1))
-                      : 0;
+                    const unit = item ? inventoryUnitCost(item) : 0;
                     return (
                       <tr key={row.key}>
                         <td className="text-[11px] font-medium whitespace-nowrap">
@@ -516,7 +555,9 @@ export function Pricing({ data }: { data: BusinessData }) {
                         <td className="text-[11px]">
                           {row.quantity_used} {item?.unit_type}
                         </td>
-                        <td className="text-[11px]">{money(unit)}</td>
+                        <td className="text-[11px]">
+                          {preciseMoney(unit)} / {item?.unit_type}
+                        </td>
                         <td className="text-[11px] font-semibold">
                           {money(unit * row.quantity_used)}
                         </td>
@@ -593,8 +634,17 @@ export function Pricing({ data }: { data: BusinessData }) {
                 <input
                   type="number"
                   min="0"
-                  value={hours}
-                  onChange={(event) => setHours(Number(event.target.value))}
+                  value={entered.has("hours") ? hours : ""}
+                  onChange={(event) => {
+                    setHours(Number(event.target.value));
+                    if (event.target.value !== "") confirm("hours");
+                    else
+                      setEntered((current) => {
+                        const next = new Set(current);
+                        next.delete("hours");
+                        return next;
+                      });
+                  }}
                 />
               </label>
               <label className="field">
@@ -603,8 +653,17 @@ export function Pricing({ data }: { data: BusinessData }) {
                   type="number"
                   min="0"
                   max="59"
-                  value={minutes}
-                  onChange={(event) => setMinutes(Number(event.target.value))}
+                  value={entered.has("minutes") ? minutes : ""}
+                  onChange={(event) => {
+                    setMinutes(Number(event.target.value));
+                    if (event.target.value !== "") confirm("minutes");
+                    else
+                      setEntered((current) => {
+                        const next = new Set(current);
+                        next.delete("minutes");
+                        return next;
+                      });
+                  }}
                 />
               </label>
               <label className="field">
@@ -613,11 +672,33 @@ export function Pricing({ data }: { data: BusinessData }) {
                   type="number"
                   min="0"
                   step="0.01"
-                  value={hourly}
-                  onChange={(event) => setHourly(Number(event.target.value))}
+                  value={entered.has("hourly") ? hourly : ""}
+                  onChange={(event) => {
+                    setHourly(Number(event.target.value));
+                    if (event.target.value !== "") confirm("hourly");
+                    else
+                      setEntered((current) => {
+                        const next = new Set(current);
+                        next.delete("hourly");
+                        return next;
+                      });
+                  }}
                 />
               </label>
             </div>
+            {data.profile?.pricing_inputs_confirmed && (
+              <Button
+                className="mt-3"
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setHourly(data.profile?.hourly_rate ?? 0);
+                  confirm("hourly");
+                }}
+              >
+                Usar minha hora salva ({money(data.profile.hourly_rate)})
+              </Button>
+            )}
             <p className="mt-3 text-[11px] text-muted-foreground">
               Mão de obra: {money(calc.labor)} · {totalMinutes} minutos por unidade
             </p>
@@ -648,20 +729,23 @@ export function Pricing({ data }: { data: BusinessData }) {
             {[
               {
                 label: "Rateio de custos fixos",
+                key: "fixed",
                 value: fixed,
                 set: setFixed,
-                hint: "Parte dos custos fixos alocada neste item",
+                hint: "Percentual sobre materiais + mão de obra. Informe 0 se não houver rateio.",
               },
               {
                 label: "Taxas e impostos",
+                key: "tax",
                 value: tax,
                 set: setTax,
-                hint: "Checkout Pro e impostos do negócio",
+                hint: "Percentual total que você paga sobre a venda; informe 0 se não houver.",
               },
               ...(calculationMode === "margem"
                 ? [
                     {
                       label: "Margem líquida desejada",
+                      key: "margin",
                       value: margin,
                       set: setMargin,
                       hint: "Lucro real que você quer por venda",
@@ -670,6 +754,7 @@ export function Pricing({ data }: { data: BusinessData }) {
                 : [
                     {
                       label: "Markup sobre o custo",
+                      key: "markup",
                       value: markup,
                       set: setMarkup,
                       hint: "Percentual aplicado sobre o custo total",
@@ -680,16 +765,39 @@ export function Pricing({ data }: { data: BusinessData }) {
                 <div className="flex justify-between text-[11px]">
                   <span className="font-medium">{slider.label}</span>
                   <span className="text-info font-bold">
-                    {slider.value.toFixed(2).replace(".", ",")}%
+                    {entered.has(slider.key)
+                      ? `${slider.value.toFixed(2).replace(".", ",")}%`
+                      : "Não informado"}
                   </span>
                 </div>
+                <input
+                  aria-label={slider.label}
+                  className="mt-2 w-full rounded-md border bg-background px-3 py-2 text-sm"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={entered.has(slider.key) ? slider.value : ""}
+                  onChange={(event) => {
+                    slider.set(Number(event.target.value));
+                    if (event.target.value !== "") confirm(slider.key);
+                    else
+                      setEntered((current) => {
+                        const next = new Set(current);
+                        next.delete(slider.key);
+                        return next;
+                      });
+                  }}
+                />
                 <Slider
                   className="mt-2"
                   min={0}
                   max={200}
                   step={0.5}
                   value={[slider.value]}
-                  onValueChange={([value]) => slider.set(value ?? 0)}
+                  onValueChange={([value]) => {
+                    slider.set(value ?? 0);
+                    confirm(slider.key);
+                  }}
                 />
                 <p className="mt-1 text-[10px] text-muted-foreground">{slider.hint}</p>
               </div>
@@ -716,7 +824,9 @@ export function Pricing({ data }: { data: BusinessData }) {
               </p>
               <Check size={16} className="text-info" />
             </div>
-            <p className="mt-6 text-2xl font-extrabold">{money(calc.price)}</p>
+            <p className="mt-6 text-2xl font-extrabold">
+              {missingInputs || invalidInventory ? "Aguardando informações" : money(calc.price)}
+            </p>
             <p className="text-[11px] text-brand-foreground/60">preço de venda sugerido</p>
             <div className="mt-6 space-y-3 text-[11px]">
               {[
@@ -844,6 +954,7 @@ export function Pricing({ data }: { data: BusinessData }) {
                     <Button
                       variant="ghost"
                       size="icon"
+                      aria-label={`Editar ${item.name}`}
                       className="ml-auto"
                       onClick={() => editItem(item)}
                     >

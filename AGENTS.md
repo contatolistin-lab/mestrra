@@ -38,3 +38,6 @@ use the editor.
 - Keep Copiloto's practical marketing generators in a browser-safe pure module and editable drafts in the tool view; this reuses catalog data without requiring a paid AI service or storing customer messages.
 - Process short Reel edits locally with browser-lazy-loaded single-thread FFmpeg, CDN asset pointers, and a separate synchronous download action after rendering; this avoids server runtime incompatibility and preserves mobile download activation.
 - Keep music catalog source links and license attribution alongside each distributed track, appending required credits to copied or downloaded captions; this preserves reuse permission for commercial posts.
+- Derive stock and recipe unit costs through inventoryUnitCost without rounding before multiplication; this keeps all pricing views consistent with package prices.
+- Gate reuse of profile financial inputs on pricing_inputs_confirmed and explicit user action; this distinguishes reviewed values from legacy defaults without overwriting historical data.
+- Recover fixed-cost percentages from materials plus labor, not total cost including allocation; this makes saved pricing round-trip correctly.

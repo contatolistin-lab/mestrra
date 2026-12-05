@@ -33,8 +33,67 @@ export function priceCalculation(
   };
 }
 export function unitCost(regular: number, promo: number | null, quantity: number, active: boolean) {
-  if (quantity <= 0) return 0;
+  if (!Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(regular) || regular < 0)
+    return 0;
   return (active && promo && promo > 0 ? promo : regular) / quantity;
+}
+
+export function inventoryUnitCost(
+  item: {
+    regular_price: number;
+    promo_price: number | null;
+    package_quantity: number;
+    is_promo_active: boolean;
+  },
+  regular = false,
+) {
+  return unitCost(
+    item.regular_price,
+    item.promo_price,
+    item.package_quantity,
+    !regular && item.is_promo_active,
+  );
+}
+
+export const preciseMoney = (value: number) =>
+  new Intl.NumberFormat("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+    minimumFractionDigits: 4,
+    maximumFractionDigits: 6,
+  }).format(value);
+
+export function fixedAllocationPercent(materials: number, labor: number, allocation: number) {
+  const direct = materials + labor;
+  return direct > 0 ? (allocation / direct) * 100 : 0;
+}
+
+export function inventoryInputError(input: {
+  regular: number;
+  promo: number;
+  quantity: number;
+  stock: number;
+  active: boolean;
+  unit: string;
+}) {
+  if (!["g", "ml", "un", "cm"].includes(input.unit)) return "Selecione a unidade base do insumo.";
+  if (!Number.isFinite(input.quantity) || input.quantity <= 0)
+    return "Informe a quantidade real da embalagem na unidade base.";
+  if (
+    ![input.regular, input.promo, input.stock].every(
+      (value) => Number.isFinite(value) && value >= 0,
+    )
+  )
+    return "Preços e estoque devem ser valores válidos, sem negativos.";
+  if (input.active && input.promo <= 0)
+    return "Informe um preço promocional maior que zero antes de ativá-lo.";
+  return null;
+}
+
+export function suggestedHourlyRate(goal: number, hours: number) {
+  return Number.isFinite(goal) && goal >= 0 && Number.isFinite(hours) && hours > 0
+    ? goal / hours
+    : null;
 }
 
 export type PricingValidation = {

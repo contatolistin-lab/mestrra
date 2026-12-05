@@ -714,6 +714,7 @@ export type Database = {
           monthly_income_goal: number
           monthly_work_hours: number
           mp_connected: boolean
+          pricing_inputs_confirmed: boolean
         }
         ComputedFields: never
         Insert: {
@@ -726,6 +727,7 @@ export type Database = {
           monthly_income_goal?: number
           monthly_work_hours?: number
           mp_connected?: boolean
+          pricing_inputs_confirmed?: boolean
         }
         Update: {
           business_name?: string | null
@@ -737,6 +739,7 @@ export type Database = {
           monthly_income_goal?: number
           monthly_work_hours?: number
           mp_connected?: boolean
+          pricing_inputs_confirmed?: boolean
         }
         Relationships: []
       }

@@ -19,7 +19,7 @@ import { Switch } from "@/components/ui/switch";
 import { supabase } from "@/integrations/supabase/resolved-client";
 import type { BusinessData } from "@/lib/business.functions";
 import { retailLabel, useManagementState, withRetailMeta, type RetailMeta } from "@/lib/management";
-import { money } from "@/lib/mestrra";
+import { money, inventoryUnitCost, preciseMoney } from "@/lib/mestrra";
 import { toast } from "sonner";
 import { Field, FormDialog, InventoryForm, formNumber } from "./forms";
 
@@ -49,6 +49,11 @@ export function Inventory({ data }: { data: BusinessData }) {
   const retail = view === "revenda";
 
   async function toggle(id: string, active: boolean) {
+    const item = data.inventory.find((entry) => entry.id === id);
+    if (active && !(Number(item?.promo_price) > 0)) {
+      toast.error("Informe o preço promocional no insumo antes de ativá-lo.");
+      return;
+    }
     const { error } = await supabase
       .from("inventory_items")
       .update({ is_promo_active: active })
@@ -112,9 +117,7 @@ export function Inventory({ data }: { data: BusinessData }) {
     ? [
         {
           label: "Capital em estoque",
-          value: money(
-            scoped.reduce((sum, i) => sum + i.current_stock * (i.unit_cost_active ?? 0), 0),
-          ),
+          value: money(scoped.reduce((sum, i) => sum + i.current_stock * inventoryUnitCost(i), 0)),
           icon: Package,
         },
         {
@@ -137,9 +140,7 @@ export function Inventory({ data }: { data: BusinessData }) {
     : [
         {
           label: "Capital em estoque",
-          value: money(
-            scoped.reduce((sum, i) => sum + i.current_stock * (i.unit_cost_active ?? 0), 0),
-          ),
+          value: money(scoped.reduce((sum, i) => sum + i.current_stock * inventoryUnitCost(i), 0)),
           icon: Package,
         },
         {
@@ -157,7 +158,7 @@ export function Inventory({ data }: { data: BusinessData }) {
                   sum +
                   Math.max(
                     0,
-                    i.current_stock * ((i.unit_cost_regular ?? 0) - (i.unit_cost_active ?? 0)),
+                    i.current_stock * (inventoryUnitCost(i, true) - inventoryUnitCost(i)),
                   ),
                 0,
               ),
@@ -254,7 +255,7 @@ export function Inventory({ data }: { data: BusinessData }) {
                 const meta = management.retail[i.id];
                 const margin =
                   retail && meta?.salePrice && meta.salePrice > 0
-                    ? ((meta.salePrice - (i.unit_cost_active ?? 0)) / meta.salePrice) * 100
+                    ? ((meta.salePrice - inventoryUnitCost(i)) / meta.salePrice) * 100
                     : null;
                 return (
                   <tr key={i.id}>
@@ -300,11 +301,10 @@ export function Inventory({ data }: { data: BusinessData }) {
                     </td>
                     <td className="whitespace-nowrap">
                       <p className="font-semibold">
-                        R$ {(i.unit_cost_active ?? 0).toFixed(4).replace(".", ",")} / {i.unit_type}
+                        {preciseMoney(inventoryUnitCost(i))} / {i.unit_type}
                       </p>
                       <p className="text-[10px] text-muted-foreground mt-1">
-                        Normal: R$ {(i.unit_cost_regular ?? 0).toFixed(4).replace(".", ",")} /{" "}
-                        {i.unit_type}
+                        Normal: {preciseMoney(inventoryUnitCost(i, true))} / {i.unit_type}
                       </p>
                     </td>
                     <td>
@@ -462,7 +462,7 @@ function RetailItemForm({
   const [cost, setCost] = useState(item?.regular_price ?? 0);
   const [salePrice, setSalePrice] = useState(meta?.salePrice ?? 0);
   const [stock, setStock] = useState(item?.current_stock ?? 0);
-  const [minStock, setMinStock] = useState(item?.min_stock_alert ?? 1);
+  const [minStock, setMinStock] = useState(item?.min_stock_alert ?? 0);
   const [busy, setBusy] = useState(false);
 
   async function save(event: FormEvent<HTMLFormElement>) {

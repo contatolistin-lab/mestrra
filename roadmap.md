@@ -18,3 +18,5 @@
 - [x] 6. Vendas manuais, caixa, alertas e integração Mercado Pago.
 - [ ] Validar esteira autenticada e telas desktop/celular.
 - [ ] Ativar e testar Mercado Pago real — depende das credenciais do aplicativo do usuário.
+
+- [ ] Corrigir alinhamento de custos de insumos, hora técnica e rateio na precificação; remover valores financeiros presumidos e validar salvamento real.

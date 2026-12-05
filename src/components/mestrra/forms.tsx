@@ -5,7 +5,13 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/resolved-client";
 import { toast } from "sonner";
 import type { BusinessData } from "@/lib/business.functions";
-import { money, unitCost } from "@/lib/mestrra";
+import {
+  money,
+  unitCost,
+  preciseMoney,
+  inventoryInputError,
+  suggestedHourlyRate,
+} from "@/lib/mestrra";
 export const formNumber = (f: FormData, key: string) => Number(f.get(key) || 0);
 export const formText = (f: FormData, key: string) => String(f.get(key) || "").trim();
 export function Field({
@@ -128,21 +134,42 @@ export function ExpenseForm({ userId, onClose }: { userId: string; onClose: () =
 export function ProfileForm({ data, onClose }: { data: BusinessData; onClose?: () => void }) {
   const client = useQueryClient();
   const [busy, setBusy] = useState(false);
-  const [goal, setGoal] = useState(data.profile?.monthly_income_goal || 5000);
-  const [hours, setHours] = useState(data.profile?.monthly_work_hours || 160);
+  const confirmed = data.profile?.pricing_inputs_confirmed === true;
+  const [goal, setGoal] = useState(
+    confirmed ? String(data.profile?.monthly_income_goal ?? "") : "",
+  );
+  const [hours, setHours] = useState(
+    confirmed ? String(data.profile?.monthly_work_hours ?? "") : "",
+  );
+  const [hourly, setHourly] = useState(confirmed ? String(data.profile?.hourly_rate ?? "") : "");
+  const suggestion =
+    goal !== "" && hours !== "" ? suggestedHourlyRate(Number(goal), Number(hours)) : null;
   async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setBusy(true);
     const f = new FormData(e.currentTarget);
+    const fixed = formText(f, "fixed");
+    if (
+      [goal, hours, hourly, fixed].some(
+        (value) => value === "" || !Number.isFinite(Number(value)) || Number(value) < 0,
+      ) ||
+      Number(hours) <= 0
+    ) {
+      toast.error(
+        "Informe meta, horas mensais, custos fixos e valor da hora. Use 0 quando não houver custo.",
+      );
+      return;
+    }
+    setBusy(true);
     const { error } = await supabase
       .from("profiles")
       .update({
         business_name: formText(f, "business_name"),
         business_type: formText(f, "business_type"),
-        monthly_income_goal: goal,
-        monthly_work_hours: hours,
-        monthly_fixed_costs: formNumber(f, "fixed"),
-        hourly_rate: formNumber(f, "hourly") || goal / hours,
+        monthly_income_goal: Number(goal),
+        monthly_work_hours: Number(hours),
+        monthly_fixed_costs: Number(fixed),
+        hourly_rate: Number(hourly),
+        pricing_inputs_confirmed: true,
       })
       .eq("id", data.userId);
     setBusy(false);
@@ -151,7 +178,7 @@ export function ProfileForm({ data, onClose }: { data: BusinessData; onClose?: (
       return;
     }
     await client.invalidateQueries({ queryKey: ["business"] });
-    toast.success("Seu negócio está pronto para o próximo movimento!");
+    toast.success("Informações do negócio confirmadas e salvas.");
     onClose?.();
   }
   return (
@@ -163,7 +190,14 @@ export function ProfileForm({ data, onClose }: { data: BusinessData; onClose?: (
         required
       />
       <Field label="Modelo de atuação" name="business_type">
-        <select name="business_type" defaultValue={data.profile?.business_type || "hibrido"}>
+        <select
+          name="business_type"
+          defaultValue={data.profile?.business_name ? data.profile.business_type : ""}
+          required
+        >
+          <option value="" disabled>
+            Selecione
+          </option>
           <option value="produto">Produção / Comércio</option>
           <option value="servico">Prestação de serviços</option>
           <option value="hibrido">Híbrido (ambos)</option>
@@ -176,8 +210,9 @@ export function ProfileForm({ data, onClose }: { data: BusinessData; onClose?: (
             type="number"
             name="goal"
             min="0"
+            step="0.01"
             value={goal}
-            onChange={(e) => setGoal(Number(e.target.value))}
+            onChange={(e) => setGoal(e.target.value)}
             required
           />
         </label>
@@ -186,25 +221,50 @@ export function ProfileForm({ data, onClose }: { data: BusinessData; onClose?: (
           <input
             type="number"
             name="hours"
-            min="1"
+            min="0.01"
+            step="0.01"
             value={hours}
-            onChange={(e) => setHours(Number(e.target.value))}
+            onChange={(e) => setHours(e.target.value)}
             required
           />
         </label>
         <Field
           label="Custos fixos mensais (R$)"
           name="fixed"
-          value={data.profile?.monthly_fixed_costs || 0}
+          value={confirmed ? data.profile?.monthly_fixed_costs : ""}
           type="number"
           min="0"
+          required
         />
-        <Field label="Hora técnica personalizada (opcional)" name="hourly" type="number" min="0" />
+        <label className="field">
+          Valor da hora (R$)
+          <input
+            name="hourly"
+            type="number"
+            min="0"
+            step="any"
+            value={hourly}
+            onChange={(e) => setHourly(e.target.value)}
+            required
+          />
+        </label>
       </div>
-      <div className="bg-info-soft p-4 rounded-lg text-sm">
-        <p className="text-xs text-muted-foreground">Sua hora técnica calculada</p>
-        <strong className="text-xl text-brand">{money(hours > 0 ? goal / hours : 0)} / hora</strong>
-      </div>
+      {suggestion !== null && (
+        <div className="bg-info-soft p-4 rounded-lg text-sm">
+          <p className="text-xs text-muted-foreground">
+            Sugestão com sua meta ÷ suas horas mensais
+          </p>
+          <strong className="text-xl text-brand">{money(suggestion)} / hora</strong>
+          <Button
+            type="button"
+            variant="outline"
+            className="mt-2"
+            onClick={() => setHourly(String(suggestion))}
+          >
+            Usar este valor da hora
+          </Button>
+        </div>
+      )}
       <Button type="submit" disabled={busy} className="w-full">
         {busy ? "Salvando…" : "Salvar meu negócio"}
       </Button>
@@ -224,8 +284,8 @@ export function InventoryForm({
   const [busy, setBusy] = useState(false);
   const [regular, setRegular] = useState(item?.regular_price || 0);
   const [promo, setPromo] = useState(item?.promo_price || 0);
-  const [quantity, setQuantity] = useState(item?.package_quantity || 1000);
-  const [unit, setUnit] = useState(item?.unit_type || "g");
+  const [quantity, setQuantity] = useState(item?.package_quantity ?? 0);
+  const [unit, setUnit] = useState(item?.unit_type ?? "");
   const [stock, setStock] = useState(item?.current_stock || 0);
   const [packages, setPackages] = useState(
     item && item.package_quantity > 0
@@ -233,11 +293,26 @@ export function InventoryForm({
       : 0,
   );
   const [active, setActive] = useState(item?.is_promo_active || false);
+  const [entered, setEntered] = useState(new Set(item ? ["quantity", "regular", "stock"] : []));
+  function mark(key: string, value: string) {
+    setEntered((current) => {
+      const next = new Set(current);
+      if (value !== "") next.add(key);
+      else next.delete(key);
+      return next;
+    });
+  }
   async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setBusy(true);
     const f = new FormData(e.currentTarget);
     const nextUnit = unit;
+    const validation = inventoryInputError({ regular, promo, quantity, stock, active, unit });
+    if (validation || ["quantity", "regular", "stock"].some((key) => !entered.has(key))) {
+      setBusy(false);
+      toast.error(validation || "Informe preço da embalagem, quantidade e estoque atual.");
+      return;
+    }
     if (
       item &&
       nextUnit !== item.unit_type &&
@@ -279,7 +354,10 @@ export function InventoryForm({
       <Field label="Nome do insumo" name="name" value={item?.name} required />
       <div className="grid grid-cols-2 gap-4">
         <Field label="Categoria" name="category">
-          <select name="category" defaultValue={item?.category || "materia_prima"}>
+          <select name="category" defaultValue={item?.category || ""} required>
+            <option value="" disabled>
+              Selecione
+            </option>
             <option value="materia_prima">Matéria-prima</option>
             <option value="embalagem">Embalagem</option>
             <option value="material_servico">Material de serviço</option>
@@ -287,7 +365,10 @@ export function InventoryForm({
           </select>
         </Field>
         <Field label="Unidade base" name="unit">
-          <select name="unit" value={unit} onChange={(e) => setUnit(e.target.value)}>
+          <select name="unit" value={unit} onChange={(e) => setUnit(e.target.value)} required>
+            <option value="" disabled>
+              Selecione
+            </option>
             <option value="g">Gramas (g)</option>
             <option value="ml">Mililitros (ml)</option>
             <option value="un">Unidades (un)</option>
@@ -300,28 +381,36 @@ export function InventoryForm({
             type="number"
             min="0.01"
             step="0.01"
-            value={quantity}
+            value={entered.has("quantity") ? quantity : ""}
             onChange={(e) => {
               const nextQuantity = Number(e.target.value);
               setQuantity(nextQuantity);
-              setStock(Number(((packages || 0) * (nextQuantity || 0)).toFixed(4)));
+              mark("quantity", e.target.value);
+              if (!item && entered.has("stock"))
+                setPackages(nextQuantity > 0 ? stock / nextQuantity : 0);
             }}
             required
           />
         </label>
         <Field label="Fornecedor" name="supplier" value={item?.supplier_name || ""} />
       </div>
+      <p className="text-xs text-muted-foreground">
+        1 kg = 1.000 g · 1 litro = 1.000 ml. Informe a embalagem e o consumo na mesma unidade base.
+      </p>
       <div className="bg-background rounded-lg p-4 space-y-4">
         <p className="text-xs font-bold">Inteligência de preço</p>
         <div className="grid grid-cols-2 gap-4">
           <label className="field">
-            Preço normal (R$)
+            Preço da embalagem (R$)
             <input
               type="number"
               step="0.01"
               min="0"
-              value={regular}
-              onChange={(e) => setRegular(Number(e.target.value))}
+              value={entered.has("regular") ? regular : ""}
+              onChange={(e) => {
+                setRegular(Number(e.target.value));
+                mark("regular", e.target.value);
+              }}
               required
             />
           </label>
@@ -331,7 +420,7 @@ export function InventoryForm({
               type="number"
               step="0.01"
               min="0"
-              value={promo}
+              value={promo || ""}
               onChange={(e) => setPromo(Number(e.target.value))}
             />
           </label>
@@ -341,8 +430,9 @@ export function InventoryForm({
           Ativar preço promocional na precificação
         </label>
         <p className="text-[11px] text-muted-foreground">
-          Custo: R$ {unitCost(regular, null, quantity, false).toFixed(4)} / {unit} · Promo: R${" "}
-          {unitCost(regular, promo, quantity, true).toFixed(4)} / {unit}
+          {quantity > 0 && unit
+            ? `${preciseMoney(active && promo > 0 ? promo : regular)} ÷ ${quantity} ${unit} = ${preciseMoney(unitCost(regular, promo, quantity, active))} / ${unit}`
+            : "Informe a quantidade da embalagem e a unidade base."}
         </p>
       </div>
       <div className="grid grid-cols-2 gap-4">
@@ -352,10 +442,11 @@ export function InventoryForm({
             type="number"
             min="0"
             step="0.01"
-            value={packages}
+            value={entered.has("stock") ? packages : ""}
             onChange={(e) => {
               const nextPackages = Number(e.target.value);
               setPackages(nextPackages);
+              mark("stock", e.target.value);
               setStock(Number(((nextPackages || 0) * (quantity || 0)).toFixed(4)));
             }}
           />
@@ -370,10 +461,11 @@ export function InventoryForm({
             type="number"
             min="0"
             step="0.01"
-            value={stock}
+            value={entered.has("stock") ? stock : ""}
             onChange={(e) => {
               const nextStock = Number(e.target.value);
               setStock(nextStock);
+              mark("stock", e.target.value);
               setPackages(quantity > 0 ? Number((nextStock / quantity).toFixed(2)) : 0);
             }}
             required
@@ -387,7 +479,8 @@ export function InventoryForm({
           name="min"
           type="number"
           min="0"
-          value={item?.min_stock_alert || 0}
+          value={item?.min_stock_alert ?? ""}
+          required
         />
       </div>
       <p className="text-[11px] text-muted-foreground">

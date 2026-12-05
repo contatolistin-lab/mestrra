@@ -98,9 +98,9 @@ const nullableAmount = (value: unknown) =>
 export function defaultFiscalSettings(): FiscalSettings {
   return {
     regime: "simples_nacional",
-    defaultTaxPercent: 4.99,
-    serviceTaxPercent: 4.99,
-    fixedCostPercent: 10,
+    defaultTaxPercent: 0,
+    serviceTaxPercent: 0,
+    fixedCostPercent: 0,
     invoiceLabel: "Mestrra",
     updatedAt: new Date().toISOString(),
   };
@@ -123,9 +123,9 @@ function normalizeFiscal(value: unknown): FiscalSettings {
   const regime = text(record["regime"], "simples_nacional");
   return {
     regime: regimes.includes(regime) ? (regime as FiscalSettings["regime"]) : "simples_nacional",
-    defaultTaxPercent: numeric(record["defaultTaxPercent"], 4.99),
-    serviceTaxPercent: numeric(record["serviceTaxPercent"], 4.99),
-    fixedCostPercent: numeric(record["fixedCostPercent"], 10),
+    defaultTaxPercent: numeric(record["defaultTaxPercent"], 0),
+    serviceTaxPercent: numeric(record["serviceTaxPercent"], 0),
+    fixedCostPercent: numeric(record["fixedCostPercent"], 0),
     invoiceLabel: text(record["invoiceLabel"], "Mestrra"),
     updatedAt: text(record["updatedAt"], new Date().toISOString()),
   };
